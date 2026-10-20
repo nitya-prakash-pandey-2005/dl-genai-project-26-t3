@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+wandb/
+data/*
+!data/.gitkeep
+*.pth
+*.pt
+*.ckpt
+.ipynb_checkpoints/
+setup_project.py
+test_tokens.py
