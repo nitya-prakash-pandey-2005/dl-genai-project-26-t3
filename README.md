@@ -17,8 +17,7 @@ predictions are submitted as one RLE per `(image, defect class)` pair.
 dl-genai-project-26-t3/
 │
 ├── notebooks/
-│   ├── milestone-1.ipynb                     # Data understanding, defect EDA, metrics, starter baseline
-│   └── dl-24f1001238-notebook-t32026.ipynb   # Latest working Kaggle notebook
+│   └── milestone-1.ipynb   # Data understanding, defect EDA, metrics, Q1-Q12, starter baseline (executed on Kaggle)
 │
 ├── src/
 │   ├── dataset.py      # RLE encode/decode + PyTorch dataset
@@ -26,12 +25,21 @@ dl-genai-project-26-t3/
 │   ├── train.py        # Competition metric
 │   └── inference.py    # Post-processing (threshold + min-area filter)
 │
-├── reports/            # Milestone reports (PDF)
+├── reports/
+│   └── milestone-1.pdf # Milestone 1 report
+│
 ├── models/             # Saved weights (git-ignored, kept out of the repo)
 ├── data/               # Dataset location (git-ignored; data lives on Kaggle)
 ├── requirements.txt
 └── README.md
 ```
+
+## Results
+| Milestone | Model | Decision rule | Holdout score | Public LB |
+|---|---|---|---|---|
+| 1 | ResNet-34 U-Net (ImageNet encoder, 1-channel), 10 epochs, native `128 × 800` | per-class threshold + min-area, hflip TTA | 0.6538 | **0.57943** |
+
+Score = 0.70 × Foreground Dice + 0.20 × False Positive Score + 0.10 × Empty Accuracy, computed per `(image, class)` pair.
 
 ## Branching Workflow
 - `main` holds the latest stable notebook, scripts, reports and README.
