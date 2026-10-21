@@ -9,3 +9,4 @@ data/*
 .ipynb_checkpoints/
 setup_project.py
 test_tokens.py
+update_scripts.py
