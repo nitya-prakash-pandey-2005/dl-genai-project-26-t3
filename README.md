@@ -5,7 +5,7 @@
 > Pixel-level segmentation of four industrial surface-defect classes on `128 × 800` grayscale steel strips,
 > under heavy class imbalance, a noisier test set and a test set that contains far more defects than the training set.
 
-**Best public leaderboard score: `0.69627`** (Kaggle Version 10) · course cutoff `0.65` ·
+**Best public leaderboard score: `0.69762`** (Kaggle Version 13) · course cutoff `0.65` ·
 W&B project: [24f1001238-t32026](https://forge.coreweave.com/wandb/24f1001238-dl-genai-project/24f1001238-t32026)
 
 ---
@@ -37,10 +37,13 @@ A single stray pixel on a clean mask costs that pair, so deciding *whether* a ma
 | v7 | Dice on positive pairs only, image-level classification gate, strict-score rule tuning | 0.66399 | [v7](notebooks/versions/v7_resnet34-unet-cls-gate_0.66399.ipynb) |
 | v8 | Test-like noise augmentation and test-like holdout | 0.65978 | [v8](notebooks/versions/v8_resnet34-noise-robust-aug_0.65978.ipynb) |
 | v9 | Label-shift-aware rules, EMA weights, rare-class oversampling | 0.66634 | [v9](notebooks/versions/v9_resnet34-labelshift-ema-oversampling_0.66634.ipynb) |
-| **v10** | **2× input resolution: crop training + sliding-window inference** | **0.69627** | [v10](notebooks/versions/v10_resnet34-unet-2x-resolution_0.69627.ipynb) |
+| v10 | 2× input resolution: crop training + sliding-window inference | 0.69627 | [v10](notebooks/versions/v10_resnet34-unet-2x-resolution_0.69627.ipynb) |
+| **v13** | **Ensemble of ResNet-34, ResNet-50 and a second-seed ResNet-34, each trained in its own process** | **0.69762** | [v13](notebooks/versions/v13_resnet34-resnet50-ensemble-isolated-training_0.69762.ipynb) |
 
 Versions 3–5 were not scored: v3 was not submitted, v4 was cancelled, and v5 produced a submission-format error
 (empty masks must be written as `" "`, as in `sample_submission.csv`). That bug was fixed in v6.
+Versions 11 and 12 (EfficientNet-B3 + ResNet-34 ensemble) were killed by Kaggle: EfficientNet-B3 ran at 6 s/step and
+consumed ~110 MB of RAM per step on this setup. v13 drops EfficientNet and trains every model in a separate process.
 
 ## Key findings
 

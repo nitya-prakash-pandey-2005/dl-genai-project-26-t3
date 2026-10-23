@@ -13,5 +13,4 @@ update_scripts.py
 industrial-surface-defect-detection/
 # Unexecuted local notebook templates (only Kaggle-executed versions are committed)
 notebooks/versions/*-template.ipynb
-notebooks/versions/v11_effb3-resnet34-ensemble-2x.ipynb
-notebooks/versions/v13_resnet-ensemble-isolated-training.ipynb
+notebooks/versions/v14_teacher-student-pseudolabel-ensemble.ipynb
