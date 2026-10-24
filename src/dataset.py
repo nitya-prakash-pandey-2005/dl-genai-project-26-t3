@@ -40,15 +40,28 @@ def image_path(img_id, folder):
     return os.path.join(folder, img_id if img_id.endswith(".jpg") else f"{img_id}.jpg")
 
 
+def pivot_masks(df):
+    """Long (image_id, defect_type, mask_rle) table -> pivot_df (image x class RLE) and presence_df (image x class 0/1)."""
+    pivot_df = df.pivot(index="image_id", columns="defect_type", values="mask_rle")[CLASS_NAMES]
+    presence_df = (pivot_df.notna() & pivot_df.astype(str).apply(lambda s: s.str.strip() != "")).astype(int)
+    return pivot_df, presence_df
+
+
 def load_tables(data_dir):
     """Returns train_df, sub_df, pivot_df (image x class RLE) and presence_df (image x class 0/1)."""
     train_df = pd.read_csv(os.path.join(data_dir, "train.csv"))
     sub_df = pd.read_csv(os.path.join(data_dir, "sample_submission.csv"))
     train_df["image_id"] = train_df["image_id"].astype(str)
     sub_df["image_id"] = sub_df["image_id"].astype(str)
-    pivot_df = train_df.pivot(index="image_id", columns="defect_type", values="mask_rle")[CLASS_NAMES]
-    presence_df = (pivot_df.notna() & pivot_df.astype(str).apply(lambda s: s.str.strip() != "")).astype(int)
+    pivot_df, presence_df = pivot_masks(train_df)
     return train_df, sub_df, pivot_df, presence_df
+
+
+def load_pseudo_labels(pl_csv):
+    """Pseudo-label CSV written by src/pseudo_label.py -> (pivot_df, presence_df) indexed by test image id."""
+    pl_df = pd.read_csv(pl_csv)
+    pl_df["image_id"] = pl_df["image_id"].astype(str)
+    return pivot_masks(pl_df)
 
 
 def combination_split(presence_df, val_size=0.20, seed=SEED):
@@ -72,26 +85,31 @@ def test_like_corruption(img, rng, cfg=CFG):
 class DefectDataset(Dataset):
     """
     Grayscale strips (z-score normalised) with optional 4-class masks and image-level labels.
-    corrupt: None (clean), "random" (training, p = corrupt_p) or "fixed" (test-like holdout, identical every run).
+    img_dir: one folder, or {image_id: folder} when training images and pseudo-labelled test images are mixed.
+    corrupt: None (clean), "random" (training, p = corrupt_p) or "fixed" (test-like holdout, identical every run);
+    images listed in no_corrupt (pseudo-labelled test images, already noisy) are never corrupted.
     """
-    def __init__(self, image_ids, img_dir, pivot_df=None, augment=False, corrupt=None, cfg=CFG):
+    def __init__(self, image_ids, img_dir, pivot_df=None, augment=False, corrupt=None, cfg=CFG, no_corrupt=()):
         self.image_ids = [str(i) for i in image_ids]
         self.img_dir = img_dir
         self.pivot_df = pivot_df
         self.augment = augment
         self.corrupt = corrupt
         self.cfg = cfg
+        self.no_corrupt = set(no_corrupt)
 
     def __len__(self):
         return len(self.image_ids)
 
     def __getitem__(self, idx):
         img_id = self.image_ids[idx]
-        img = cv2.imread(image_path(img_id, self.img_dir), cv2.IMREAD_GRAYSCALE)
-        if self.corrupt == "random" and torch.rand(1).item() < self.cfg["corrupt_p"]:
-            img = test_like_corruption(img, np.random.default_rng(int(torch.randint(0, 2**31 - 1, (1,)).item())), self.cfg)
-        elif self.corrupt == "fixed":
-            img = test_like_corruption(img, np.random.default_rng(SEED * 100_000 + idx), self.cfg)
+        folder = self.img_dir[img_id] if isinstance(self.img_dir, dict) else self.img_dir
+        img = cv2.imread(image_path(img_id, folder), cv2.IMREAD_GRAYSCALE)
+        if img_id not in self.no_corrupt:
+            if self.corrupt == "random" and torch.rand(1).item() < self.cfg["corrupt_p"]:
+                img = test_like_corruption(img, np.random.default_rng(int(torch.randint(0, 2**31 - 1, (1,)).item())), self.cfg)
+            elif self.corrupt == "fixed":
+                img = test_like_corruption(img, np.random.default_rng(SEED * 100_000 + idx), self.cfg)
         img = ((img.astype(np.float32) / 255.0 - NORM_MEAN) / NORM_STD).astype(np.float32)
         if self.pivot_df is None:
             return torch.from_numpy(img[None]), img_id

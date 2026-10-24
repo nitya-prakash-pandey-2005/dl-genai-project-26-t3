@@ -1,14 +1,16 @@
 """
-Inference: 2x upscaling, sliding windows + flip TTA, per-class rules and the Kaggle submission file.
+Inference: 2x upscaling, sliding windows + flip TTA, ensemble averaging, per-class rules and the Kaggle submission file.
 
-Usage (trained weights + rules from src/train.py):
-    python -m src.inference --weights outputs/model.pth --params outputs/best_params.json --out submission.csv
+Usage (weights + rules from src/train.py; several --weights are averaged as an ensemble):
+    python -m src.inference --weights outputs/teacher/resnet34_unet_cls.pth outputs/student/resnet34_unet_cls.pth \
+                            --params outputs/student/best_params.json --out submission.csv
 """
 import argparse
 import csv
 import json
 import os
 
+import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
@@ -45,16 +47,39 @@ def predict_with(net, imgs, cfg=CFG, tta=True, use_amp=True):
     return F.avg_pool2d(seg_sum / count, s), cls_max
 
 
-def masks_from_probs(seg, cls, params):
-    """seg (4, H, W) and cls (4,) probabilities of one image -> list of 4 RLE strings."""
+def load_nets(weight_paths, encoder, device):
+    """Loads one or more trained models (same encoder) for inference."""
+    from src.models import build_model
+    nets = []
+    for path in weight_paths:
+        net = build_model(encoder, weights=None)
+        net.load_state_dict(torch.load(path, map_location="cpu"))
+        net = net.to(device).eval()
+        nets.append(nn.DataParallel(net) if torch.cuda.device_count() > 1 else net)
+    return nets
+
+
+def predict_ensemble(nets, imgs, cfg=CFG):
+    """Average of the members' segmentation and class probabilities."""
+    preds = [predict_with(net, imgs, cfg) for net in nets]
+    return torch.stack([p[0] for p in preds]).mean(0), torch.stack([p[1] for p in preds]).mean(0)
+
+
+def apply_rule(seg, cls, params):
+    """seg (4, H, W) and cls (4,) probabilities of one image -> list of 4 binary masks under the per-class rules."""
     out = []
     for c, name in enumerate(CLASS_NAMES):
         p = params[name]
         if cls[c] < p["cls_threshold"]:
-            out.append(" ")
+            out.append(np.zeros(seg.shape[-2:], dtype=np.uint8))
         else:
-            out.append(rle_encode(remove_small_components(seg[c] > p["pixel_threshold"], p["min_area"])))
+            out.append(remove_small_components(seg[c] > p["pixel_threshold"], p["min_area"]))
     return out
+
+
+def masks_from_probs(seg, cls, params):
+    """seg (4, H, W) and cls (4,) probabilities of one image -> list of 4 RLE strings (" " = empty)."""
+    return [rle_encode(m) for m in apply_rule(seg, cls, params)]
 
 
 def write_submission(predict, sub_df, test_dir, params, out_path, cfg=CFG):
@@ -81,12 +106,15 @@ def write_submission(predict, sub_df, test_dir, params, out_path, cfg=CFG):
     return submission
 
 
-def main():
-    from src.models import build_model
+def load_params(path):
+    params = json.load(open(path))
+    return params.get("params", params)         # accepts src/train.py output or a plain per-class dict
 
+
+def main():
     ap = argparse.ArgumentParser(description="Write a Kaggle submission from trained weights and tuned rules")
     ap.add_argument("--data-dir", default=None)
-    ap.add_argument("--weights", required=True)
+    ap.add_argument("--weights", required=True, nargs="+", help="one or more weight files (averaged as an ensemble)")
     ap.add_argument("--params", required=True, help="JSON with per-class cls_threshold / pixel_threshold / min_area")
     ap.add_argument("--encoder", default=CFG["encoder"])
     ap.add_argument("--out", default="submission.csv")
@@ -94,15 +122,10 @@ def main():
 
     data_dir = find_data_dir(args.data_dir)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    net = build_model(args.encoder, weights=None)
-    net.load_state_dict(torch.load(args.weights, map_location="cpu"))
-    net = net.to(device).eval()
-    if torch.cuda.device_count() > 1:
-        net = nn.DataParallel(net)
-    params = json.load(open(args.params))
-    params = params.get("params", params)        # accepts src/train.py output or a plain per-class dict
+    nets = load_nets(args.weights, args.encoder, device)
     _, sub_df, _, _ = load_tables(data_dir)
-    write_submission(lambda imgs: predict_with(net, imgs.to(device)), sub_df, os.path.join(data_dir, "test"), params, args.out)
+    write_submission(lambda imgs: predict_ensemble(nets, imgs.to(device)), sub_df, os.path.join(data_dir, "test"),
+                     load_params(args.params), args.out)
 
 
 if __name__ == "__main__":
