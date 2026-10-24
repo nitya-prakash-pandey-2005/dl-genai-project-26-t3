@@ -1,10 +1,11 @@
 """
-Training script reproducing the best single model (Kaggle Version 10, public LB 0.69627):
+Training script for one model of the best pipeline (Kaggle v10 recipe; v14 adds pseudo-labelled students):
 ResNet-34 U-Net + classification gate, 2x-resolution crop training, EMA, rare-class sampling, test-like corruption,
 then label-shift-aware per-class rule tuning on the test-like holdout and the submission file.
 
 Usage:
-    python -m src.train --data-dir industrial-surface-defect-detection/public --out-dir outputs
+    python -m src.train --data-dir industrial-surface-defect-detection/public --out-dir outputs/teacher_a --seed 42
+    python -m src.train ... --out-dir outputs/student_a --seed 7 --pl-csv outputs/pseudo_labels.csv   # student (v14)
     python -m src.train --limit 64 --epochs 1          # quick smoke test on a few images
 """
 import argparse
@@ -20,7 +21,7 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
 from src.config import CFG, CLASS_NAMES, SEED, find_data_dir
-from src.dataset import DefectDataset, combination_split, load_tables, rare_class_sampler
+from src.dataset import DefectDataset, combination_split, load_pseudo_labels, load_tables, rare_class_sampler
 from src.inference import predict_with, write_submission
 from src.losses import SegClsLoss
 from src.metrics import scores
@@ -54,13 +55,15 @@ def main():
     ap.add_argument("--out-dir", default="outputs")
     ap.add_argument("--encoder", default=CFG["encoder"])
     ap.add_argument("--epochs", type=int, default=CFG["epochs"])
+    ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--pl-csv", default="", help="pseudo-labels from src/pseudo_label.py (trains a student, v14)")
     ap.add_argument("--limit", type=int, default=0, help="use only N train / N holdout / N test images (smoke test)")
     args = ap.parse_args()
 
     cfg = dict(CFG, encoder=args.encoder, epochs=args.epochs)
     data_dir = find_data_dir(args.data_dir)
     os.makedirs(args.out_dir, exist_ok=True)
-    seed_everything()
+    seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_amp = device.type == "cuda"
 
@@ -70,12 +73,21 @@ def main():
         train_ids, val_ids = train_ids[:args.limit], val_ids[:args.limit]
         sub_df = sub_df[sub_df["image_id"].isin(sub_df["image_id"].unique()[:args.limit])].reset_index(drop=True)
     train_dir, test_dir = os.path.join(data_dir, "train"), os.path.join(data_dir, "test")
-    print(f"train {len(train_ids):,} | holdout {len(val_ids):,} | test {sub_df['image_id'].nunique():,} | device {device}")
+    fit_ids, img_dirs, pivot_fit, presence_fit, pl_ids = list(train_ids), train_dir, pivot_df, presence_df, []
+    if args.pl_csv:
+        pl_pivot, pl_presence = load_pseudo_labels(args.pl_csv)
+        pl_ids = list(pl_pivot.index)
+        fit_ids += pl_ids
+        img_dirs = {**{i: train_dir for i in train_ids}, **{i: test_dir for i in pl_ids}}
+        pivot_fit, presence_fit = pd.concat([pivot_df, pl_pivot]), pd.concat([presence_df, pl_presence])
+    print(f"train {len(train_ids):,} (+{len(pl_ids):,} pseudo-labelled) | holdout {len(val_ids):,} | "
+          f"test {sub_df['image_id'].nunique():,} | device {device}")
 
     kw = dict(num_workers=cfg["num_workers"], pin_memory=use_amp)
-    train_loader = DataLoader(DefectDataset(train_ids, train_dir, pivot_df, augment=True, corrupt="random", cfg=cfg),
-                              batch_size=cfg["batch_size"], sampler=rare_class_sampler(presence_df, train_ids),
-                              drop_last=len(train_ids) > cfg["batch_size"], **kw)
+    train_loader = DataLoader(DefectDataset(fit_ids, img_dirs, pivot_fit, augment=True, corrupt="random", cfg=cfg,
+                                            no_corrupt=pl_ids),
+                              batch_size=cfg["batch_size"], sampler=rare_class_sampler(presence_fit, fit_ids),
+                              drop_last=len(fit_ids) > cfg["batch_size"], **kw)
     val_loader = DataLoader(DefectDataset(val_ids, train_dir, pivot_df, corrupt="fixed", cfg=cfg),
                             batch_size=cfg["batch_size"], shuffle=False, **kw)
 
