@@ -14,3 +14,4 @@ industrial-surface-defect-detection/
 # Unexecuted local notebook templates (only Kaggle-executed versions are committed)
 notebooks/versions/*-template.ipynb
 notebooks/versions/v15_round2-selftraining-finetuned-ensemble.ipynb
+notebooks/versions/v16_selftraining-ensemble-memory-safe.ipynb
