@@ -5,7 +5,7 @@
 > Pixel-level segmentation of four industrial surface-defect classes on `128 × 800` grayscale steel strips,
 > under heavy class imbalance, a noisier test set and a test set that contains far more defects than the training set.
 
-**Best public leaderboard score: `0.70442`** (Kaggle Version 14) · course cutoff `0.65` ·
+**Best public leaderboard score: `0.70904`** (Kaggle Version 16) · course cutoff `0.65` · leaderboard top `0.752` ·
 W&B project: [24f1001238-t32026](https://forge.coreweave.com/wandb/24f1001238-dl-genai-project/24f1001238-t32026)
 
 ---
@@ -27,7 +27,7 @@ A single stray pixel on a clean mask costs that pair, so deciding *whether* a ma
 
 ## Results
 
-<p align="center"><img src="assets/results/leaderboard_by_version.png" width="860" alt="Public leaderboard score rising from 0.273 (v1) to 0.704 (v14), above the 0.65 cutoff and below the 0.75 leaderboard top"></p>
+<p align="center"><img src="assets/results/leaderboard_by_version.png" width="860" alt="Public leaderboard score rising from 0.273 (v1) to 0.709 (v16), above the 0.65 cutoff and below the 0.752 leaderboard top"></p>
 
 | Kaggle version | Model / change | Public LB | Notebook |
 |---|---|---|---|
@@ -39,12 +39,17 @@ A single stray pixel on a clean mask costs that pair, so deciding *whether* a ma
 | v9 | Label-shift-aware rules, EMA weights, rare-class oversampling | 0.66634 | [v9](notebooks/versions/v9_resnet34-labelshift-ema-oversampling_0.66634.ipynb) |
 | v10 | 2× input resolution: crop training + sliding-window inference | 0.69627 | [v10](notebooks/versions/v10_resnet34-unet-2x-resolution_0.69627.ipynb) |
 | v13 | Ensemble of ResNet-34, ResNet-50 and a second-seed ResNet-34, each trained in its own process | 0.69762 | [v13](notebooks/versions/v13_resnet34-resnet50-ensemble-isolated-training_0.69762.ipynb) |
-| **v14** | **2 teachers → pseudo-labels on 1,470 confident test images → 2 students; 4-model ensemble** | **0.70442** | [v14](notebooks/versions/v14_teacher-student-pseudolabel-ensemble_0.70442.ipynb) |
+| v14 | 2 teachers → pseudo-labels on 1,470 confident test images → 2 students; 4-model ensemble | 0.70442 | [v14](notebooks/versions/v14_teacher-student-pseudolabel-ensemble_0.70442.ipynb) |
+| **v16** | **Per-class pseudo-labels (uncertain classes ignored by the loss) → round-2 fine-tuning on round-1 ensemble pseudo-labels; all inference in subprocesses with disk-backed caches** | **0.70904** | [v16](notebooks/versions/v16_selftraining-ensemble-memory-safe_0.70904.ipynb) |
 
 Versions 3–5 were not scored: v3 was not submitted, v4 was cancelled, and v5 produced a submission-format error
 (empty masks must be written as `" "`, as in `sample_submission.csv`). That bug was fixed in v6.
 Versions 11 and 12 (EfficientNet-B3 + ResNet-34 ensemble) were killed by Kaggle: EfficientNet-B3 ran at 6 s/step and
 consumed ~110 MB of RAM per step on this setup. v13 drops EfficientNet and trains every model in a separate process.
+Version 15 (the v16 method) was killed after round 1: the notebook process kept full-size ensemble predictions in RAM
+(90–99% at the start of round 2) and no submission was written. v16 moves all inference into subprocesses that write
+`uint8` memory-mapped arrays, writes a fallback submission right after round 1, and was verified with a full-size
+memory test before submission (peak notebook RAM 3.1 GB).
 
 ## Key findings
 
@@ -69,10 +74,18 @@ consumed ~110 MB of RAM per step on this setup. v13 drops EfficientNet and train
 10. **Pseudo-labelling helps, but mostly on easy cases.** Students trained with 1,470 pseudo-labelled test images beat
     the teachers on the holdout (best single model 0.706 vs. 0.693 with a fixed rule) and lifted the LB to 0.704. The
     confident test images are skewed towards easy strips (`defect_a` in 4% of pseudo-labels vs. ~15% of test strips).
-11. **Host memory grows during training** (~0.45 GB/epoch for ResNet-34 on Kaggle). v14 trains in 6-epoch chunks,
-    each in a fresh process that saves and resumes the full state, so no model is cut short.
+11. **Per-class pseudo-labels use almost every test image.** Requiring all four classes to be confident kept 1,470
+    images; labelling each (image, class) pair separately and giving uncertain pairs zero loss weight uses ~2,970.
+    The rare classes stay under-represented: confident `defect_a` positives cover ~5% of test strips against an
+    estimated ~14%, `defect_b` ~2.8% against ~7%.
+12. **A second self-training round adds a little.** Fine-tuning the four round-1 models for 5 epochs on pseudo-labels
+    from the round-1 ensemble raised the holdout from 0.7292 to 0.7314 (0.7357 at the estimated test prior) and the
+    LB from 0.70442 to 0.70904.
+13. **Host memory is the real constraint on Kaggle.** Training memory grows (~0.45 GB/epoch for ResNet-34), and
+    ensemble predictions for the holdout and test sets take several GB. Training runs in resumable 6-epoch chunks in
+    fresh processes; inference runs in subprocesses that write averaged probabilities to disk.
 
-## Best pipeline (v14)
+## Best pipeline (v16)
 
 | Stage | Choice |
 |---|---|
@@ -80,8 +93,9 @@ consumed ~110 MB of RAM per step on this setup. v13 drops EfficientNet and train
 | Model | U-Net with ImageNet ResNet-34 encoder + classification head on the bottleneck (`segmentation_models_pytorch`) |
 | Training | random 256×800 crops, flips, test-like noise/JPEG corruption (p = 0.5), rare-class oversampling, AdamW + warm-up/cosine, EMA weights, mixed precision; one model per T4 GPU, trained in resumable 6-epoch chunks |
 | Loss | positive-weighted pixel BCE + soft Dice on positive pairs + 0.5 × image-level BCE |
-| Semi-supervised | 2 teachers (28 epochs) label the unlabeled test images; images where every class probability is ≤ 0.15 or ≥ 0.85 (1,470 of 3,000) are added to the training data of 2 students (30 epochs) |
-| Inference | 3 overlapping windows × 3 flips; class probability = max over windows; average of all 4 models |
+| Self-training, round 1 | 2 teachers (28 epochs) label the test images per class: absent if p ≤ 0.15, present if p ≥ 0.85 with a non-empty mask, otherwise ignored by the loss; 2 students (30 epochs) train on the training data + these pseudo-labels |
+| Self-training, round 2 | the 4-model round-1 ensemble re-labels the test images; each of the 4 models is fine-tuned from its own weights for 5 epochs (lr 1e-4) |
+| Inference | 3 overlapping windows × 3 flips; class probability = max over windows; average of the 4 round-2 models (chosen over round 1 and round 1 + 2 on the holdout) |
 | Rules | per class: classifier gate × pixel threshold × minimum component area, tuned on a test-like holdout re-weighted to the estimated test class prior |
 
 <p align="center"><img src="assets/v10/training_curves.png" width="820" alt="v10 training loss and holdout metrics by epoch"></p>
@@ -89,8 +103,9 @@ consumed ~110 MB of RAM per step on this setup. v13 drops EfficientNet and train
 ## Where it stands
 
 The public leaderboard has stayed about 0.03 below the holdout estimate at the estimated test class mix
-(v14: 0.7347 expected, 0.70442 public). The weakest classes are `defect_a` (FG Dice 0.43) and `defect_b` (0.46);
-improving them, and pseudo-labelling more of the hard test strips, are the most promising next steps towards 0.75.
+(v14: 0.7347 expected, 0.70442 public; v16: 0.7357 expected, 0.70904 public). The weakest classes are `defect_a`
+(FG Dice 0.44, 73% of defective strips detected) and `defect_b` (0.45, 68%), and `defect_c` produces the most false
+alarms (12% of clean strips). These are the targets for the next version.
 
 ## Repository structure
 
@@ -130,9 +145,9 @@ Each milestone is developed on its own branch and merged into `main`; milestone 
 ## How to run
 
 **Kaggle (as submitted):** import a notebook from `notebooks/versions/`, attach the competition data, choose
-*GPU T4 x2* with *Internet on* (ImageNet weights), and *Save & Run All* / *Submit*. The v14 notebook needs about 5–6 h.
+*GPU T4 x2* with *Internet on* (ImageNet weights), and *Save & Run All* / *Submit*. The v16 notebook needs about 6.2 h.
 
-**Locally / scripts** (the v14 recipe step by step; the data folder must contain `train.csv`, `sample_submission.csv`,
+**Locally / scripts** (the v16 recipe step by step; the data folder must contain `train.csv`, `sample_submission.csv`,
 `train/` and `test/`):
 
 ```bash
@@ -141,19 +156,27 @@ D=path/to/public
 # 1. two teachers (v10 recipe)
 python -m src.train --data-dir $D --out-dir outputs/teacher_a --seed 42 --epochs 28
 python -m src.train --data-dir $D --out-dir outputs/teacher_b --seed 2024 --epochs 28
-# 2. pseudo-labels for confident test images
+# 2. per-class pseudo-labels for the test images
 python -m src.pseudo_label --data-dir $D --params outputs/teacher_a/best_params.json --out outputs/pseudo_labels.csv \
        --weights outputs/teacher_a/resnet34_unet_cls.pth outputs/teacher_b/resnet34_unet_cls.pth
 # 3. two students on training data + pseudo-labels
 python -m src.train --data-dir $D --out-dir outputs/student_a --seed 7 --epochs 30 --pl-csv outputs/pseudo_labels.csv
 python -m src.train --data-dir $D --out-dir outputs/student_b --seed 11 --epochs 30 --pl-csv outputs/pseudo_labels.csv
-# 4. 4-model ensemble submission
-python -m src.inference --data-dir $D --params outputs/student_a/best_params.json --out submission.csv \
+# 4. round 2: the 4-model ensemble re-labels the test set, then each model is fine-tuned from its own weights
+python -m src.pseudo_label --data-dir $D --params outputs/student_a/best_params.json --out outputs/pseudo_labels_r2.csv \
        --weights outputs/teacher_*/resnet34_unet_cls.pth outputs/student_*/resnet34_unet_cls.pth
+for m in teacher_a teacher_b student_a student_b; do
+  python -m src.train --data-dir $D --out-dir outputs/r2_$m --pl-csv outputs/pseudo_labels_r2.csv --epochs 5 \
+         --lr 1e-4 --warmup-epochs 0.3 --init-weights outputs/$m/resnet34_unet_cls.pth
+done
+# 5. ensemble submission of the round-2 models
+python -m src.inference --data-dir $D --params outputs/r2_student_a/best_params.json --out submission.csv \
+       --weights outputs/r2_*/resnet34_unet_cls.pth
 # quick smoke test of a single model on a few images
 python -m src.train --data-dir $D --limit 64 --epochs 1
 ```
 
 All runs use the same 80/20 combination-stratified holdout (seed 42), so holdout scores are comparable across versions.
-No test labels and no external data are used; encoders are ImageNet-pretrained. v14 trains on pseudo-labels
-predicted for the unlabeled test images.
+No test labels and no external data are used; encoders are ImageNet-pretrained. v14–v16 train on pseudo-labels
+predicted for the unlabeled test images. The notebook tunes the final rules on the ensemble's own holdout predictions;
+the script steps above reuse one model's rules for simplicity.
