@@ -9,6 +9,7 @@ Usage:
     python -m src.train ... --out-dir outputs/round2_a --pl-csv outputs/pseudo_labels_r2.csv                         --init-weights outputs/student_a/resnet34_unet_cls.pth --epochs 5 --lr 1e-4 --warmup-epochs 0.3
                                                        # round-2 fine-tuning on round-1 ensemble pseudo-labels (v15/v16)
     python -m src.train --limit 64 --epochs 1          # quick smoke test on a few images
+    python -m src.train ... --wandb-project 24f1001238-t32026   # also log to Weights & Biases (needs WANDB_API_KEY)
 """
 import argparse
 import json
@@ -29,6 +30,27 @@ from src.losses import SegClsLoss
 from src.metrics import scores
 from src.models import ModelEMA, build_model
 from src.postprocess import RuleTuner, rule_to_params, sweep
+
+
+def start_wandb(args, cfg):
+    """W&B run for this training job, or None; any W&B problem only disables logging."""
+    if not args.wandb_project:
+        return None
+    try:
+        import wandb
+        return wandb.init(project=args.wandb_project, entity=args.wandb_entity or None, name=args.wandb_name or None,
+                          config={**cfg, **vars(args)})
+    except Exception as e:
+        print(f"W&B disabled ({type(e).__name__}: {e})")
+        return None
+
+
+def wandb_log(run, values):
+    if run is not None:
+        try:
+            run.log(values)
+        except Exception as e:
+            print(f"W&B log failed ({type(e).__name__}: {e})")
 
 
 def seed_everything(seed=SEED):
@@ -63,6 +85,9 @@ def main():
     ap.add_argument("--lr", type=float, default=CFG["lr"])
     ap.add_argument("--warmup-epochs", type=float, default=CFG["warmup_epochs"])
     ap.add_argument("--limit", type=int, default=0, help="use only N train / N holdout / N test images (smoke test)")
+    ap.add_argument("--wandb-project", default="", help="log to this W&B project (API key from WANDB_API_KEY)")
+    ap.add_argument("--wandb-entity", default="")
+    ap.add_argument("--wandb-name", default="")
     args = ap.parse_args()
 
     cfg = dict(CFG, encoder=args.encoder, epochs=args.epochs, lr=args.lr, warmup_epochs=args.warmup_epochs)
@@ -85,6 +110,7 @@ def main():
         fit_ids += pl_ids
         img_dirs = {**{i: train_dir for i in train_ids}, **{i: test_dir for i in pl_ids}}
         pivot_fit, presence_fit = pd.concat([pivot_df, pl_pivot]), pd.concat([presence_df, pl_presence])
+    run = start_wandb(args, cfg)
     print(f"train {len(train_ids):,} (+{len(pl_ids):,} pseudo-labelled) | holdout {len(val_ids):,} | "
           f"test {sub_df['image_id'].nunique():,} | device {device}")
 
@@ -135,6 +161,7 @@ def main():
             running += loss.item()
         if epoch < cfg["val_from_epoch"] and epoch not in (1, cfg["epochs"]):
             print(f"epoch {epoch:02d} | train {running / len(train_loader):.4f} | {time.time() - t0:.0f}s")
+            wandb_log(run, {"epoch": epoch, "train_loss": running / len(train_loader), "lr": scheduler.get_last_lr()[0]})
             continue
         ps, ts, it = [], [], []
         for imgs, masks, _ in val_loader:
@@ -152,6 +179,8 @@ def main():
             flag = "  * best"
         print(f"epoch {epoch:02d} | train {running / len(train_loader):.4f} | strict {s['strict']:.4f} | "
               f"FG {s['fg_dice']:.4f} | empty {s['empty_acc']:.4f} | {time.time() - t0:.0f}s{flag}")
+        wandb_log(run, {"epoch": epoch, "train_loss": running / len(train_loader), "lr": scheduler.get_last_lr()[0],
+                        **{f"val_{k}": v for k, v in s.items()}})
 
     # Rule tuning with label-shift estimation (best EMA weights, 3 windows x 3 flips)
     core.load_state_dict(torch.load(weights_path, map_location=device))
@@ -167,7 +196,8 @@ def main():
     tuner = RuleTuner(sw_pred, sw_inter, true_v, cls_v, tw_pred, cls_t)
     prior, rule, log = tuner.estimate_label_shift()
     print(pd.DataFrame(log).set_index("iteration").round(4).to_string())
-    print("holdout:", {k: round(v, 4) for k, v in tuner.evaluate(rule).items()},
+    tuned = tuner.evaluate(rule)
+    print("holdout:", {k: round(v, 4) for k, v in tuned.items()},
           "| strict at estimated test prior:", round(tuner.evaluate(rule, prior)["strict"], 4))
     params = rule_to_params(rule)
     macro_rule = tuner.tune_macro()
@@ -176,6 +206,14 @@ def main():
         json.dump({"params": params, "macro_params": rule_to_params(macro_rule),
                    "estimated_test_prior": dict(zip(CLASS_NAMES, map(float, prior)))}, fh, indent=2)
     write_submission(predict, sub_df, test_dir, params, os.path.join(args.out_dir, "submission.csv"), cfg)
+    if run is not None:
+        try:
+            run.summary.update({**{f"tuned_{k}": v for k, v in tuned.items()}, "best_val_strict": best,
+                                "strict_at_est_prior": tuner.evaluate(rule, prior)["strict"],
+                                **{f"prior_{c}": float(p) for c, p in zip(CLASS_NAMES, prior)}})
+            run.finish()
+        except Exception as e:
+            print(f"W&B finish failed ({type(e).__name__}: {e})")
 
 
 if __name__ == "__main__":
