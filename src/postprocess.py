@@ -8,13 +8,14 @@ area only (no labels). RuleTuner then
    prior_c = (test detection rate - FPR_c) / (TPR_c - FPR_c), TPR/FPR measured on the holdout under the current rule,
 2. importance-weights holdout pairs to that prior and picks, per class, the rule maximising its additive share of the
    strict score, iterating until the rules stop changing.
+tune_macro / evaluate_macro give the alternative per-class (macro-averaged) rules written by v16 as submission_macro.csv.
 """
 import time
 
 import numpy as np
 
 from src.config import CLASS_NAMES, IMG_HEIGHT, IMG_WIDTH, N_PIX
-from src.metrics import component_sweep
+from src.metrics import component_sweep, scores
 
 PIX_T = np.round(np.arange(0.3, 0.81, 0.05), 2)
 MIN_AREAS = np.array([0, 100, 200, 300, 500, 800, 1200, 1800, 2500])
@@ -94,6 +95,30 @@ class RuleTuner:
         fp_pixel = float(np.average(1 - ps[~fg] / N_PIX, weights=w[~fg]))
         return {"strict": 0.7 * fg_dice + 0.3 * empty_acc, "q8": 0.7 * fg_dice + 0.2 * fp_pixel + 0.1 * empty_acc,
                 "fg_dice": fg_dice, "empty_acc": empty_acc, "fp_pixel_score": fp_pixel}
+
+    def tune_macro(self):
+        """Rules maximising each class's own score 0.7 FG Dice + 0.2 (1 - FP pixel fraction) + 0.1 empty accuracy."""
+        rule = []
+        for c in range(4):
+            fg, best = self.true_v[c] > 0, (-1.0, None)
+            for k, ct in enumerate(CLS_T):
+                keep = self.cls_v[c] >= ct
+                ps, it = self.sw_pred[c] * keep, self.sw_inter[c] * keep
+                fgd = ((2 * it[..., fg] + 1e-6) / (ps[..., fg] + self.true_v[c][fg] + 1e-6)).mean(-1) if fg.any() else 1.0
+                obj = 0.7 * fgd + 0.2 * (1 - ps[..., ~fg] / N_PIX).mean(-1) + 0.1 * (ps[..., ~fg] == 0).mean(-1)
+                ti, ai = np.unravel_index(np.argmax(obj), obj.shape)
+                if obj[ti, ai] > best[0]:
+                    best = (obj[ti, ai], (k, int(ti), int(ai)))
+            rule.append(best[1])
+        return rule
+
+    def evaluate_macro(self, rule):
+        """Per-class scores of a rule averaged over the four classes (unweighted holdout)."""
+        per = []
+        for c, (k, ti, ai) in enumerate(rule):
+            keep = self.cls_v[c] >= CLS_T[k]
+            per.append(scores(self.sw_pred[c, ti, ai] * keep, self.true_v[c], self.sw_inter[c, ti, ai] * keep))
+        return {key: float(np.mean([p[key] for p in per])) for key in ["strict", "q8", "fg_dice", "empty_acc"]}
 
     def detection_rates(self, rule):
         tpr, fpr, q = np.zeros(4), np.zeros(4), np.zeros(4)

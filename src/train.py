@@ -1,11 +1,13 @@
 """
-Training script for one model of the best pipeline (Kaggle v10 recipe; v14 adds pseudo-labelled students):
+Training script for one model of the best pipeline (Kaggle v10 recipe; v14-v16 add pseudo-labelled students):
 ResNet-34 U-Net + classification gate, 2x-resolution crop training, EMA, rare-class sampling, test-like corruption,
 then label-shift-aware per-class rule tuning on the test-like holdout and the submission file.
 
 Usage:
     python -m src.train --data-dir industrial-surface-defect-detection/public --out-dir outputs/teacher_a --seed 42
     python -m src.train ... --out-dir outputs/student_a --seed 7 --pl-csv outputs/pseudo_labels.csv   # student (v14)
+    python -m src.train ... --out-dir outputs/round2_a --pl-csv outputs/pseudo_labels_r2.csv                         --init-weights outputs/student_a/resnet34_unet_cls.pth --epochs 5 --lr 1e-4 --warmup-epochs 0.3
+                                                       # round-2 fine-tuning on round-1 ensemble pseudo-labels (v15/v16)
     python -m src.train --limit 64 --epochs 1          # quick smoke test on a few images
 """
 import argparse
@@ -57,10 +59,13 @@ def main():
     ap.add_argument("--epochs", type=int, default=CFG["epochs"])
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--pl-csv", default="", help="pseudo-labels from src/pseudo_label.py (trains a student, v14)")
+    ap.add_argument("--init-weights", default="", help="start from these weights instead of ImageNet (round 2, v15/v16)")
+    ap.add_argument("--lr", type=float, default=CFG["lr"])
+    ap.add_argument("--warmup-epochs", type=float, default=CFG["warmup_epochs"])
     ap.add_argument("--limit", type=int, default=0, help="use only N train / N holdout / N test images (smoke test)")
     args = ap.parse_args()
 
-    cfg = dict(CFG, encoder=args.encoder, epochs=args.epochs)
+    cfg = dict(CFG, encoder=args.encoder, epochs=args.epochs, lr=args.lr, warmup_epochs=args.warmup_epochs)
     data_dir = find_data_dir(args.data_dir)
     os.makedirs(args.out_dir, exist_ok=True)
     seed_everything(args.seed)
@@ -73,9 +78,9 @@ def main():
         train_ids, val_ids = train_ids[:args.limit], val_ids[:args.limit]
         sub_df = sub_df[sub_df["image_id"].isin(sub_df["image_id"].unique()[:args.limit])].reset_index(drop=True)
     train_dir, test_dir = os.path.join(data_dir, "train"), os.path.join(data_dir, "test")
-    fit_ids, img_dirs, pivot_fit, presence_fit, pl_ids = list(train_ids), train_dir, pivot_df, presence_df, []
+    fit_ids, img_dirs, pivot_fit, presence_fit, pl_ids, valid_map = list(train_ids), train_dir, pivot_df, presence_df, [], None
     if args.pl_csv:
-        pl_pivot, pl_presence = load_pseudo_labels(args.pl_csv)
+        pl_pivot, pl_presence, valid_map = load_pseudo_labels(args.pl_csv)
         pl_ids = list(pl_pivot.index)
         fit_ids += pl_ids
         img_dirs = {**{i: train_dir for i in train_ids}, **{i: test_dir for i in pl_ids}}
@@ -85,19 +90,21 @@ def main():
 
     kw = dict(num_workers=cfg["num_workers"], pin_memory=use_amp)
     train_loader = DataLoader(DefectDataset(fit_ids, img_dirs, pivot_fit, augment=True, corrupt="random", cfg=cfg,
-                                            no_corrupt=pl_ids),
+                                            no_corrupt=pl_ids, valid_map=valid_map),
                               batch_size=cfg["batch_size"], sampler=rare_class_sampler(presence_fit, fit_ids),
                               drop_last=len(fit_ids) > cfg["batch_size"], **kw)
     val_loader = DataLoader(DefectDataset(val_ids, train_dir, pivot_df, corrupt="fixed", cfg=cfg),
                             batch_size=cfg["batch_size"], shuffle=False, **kw)
 
-    core = build_model(cfg["encoder"]).to(device)
+    core = build_model(cfg["encoder"], weights=None if args.init_weights else "imagenet").to(device)
+    if args.init_weights:
+        core.load_state_dict(torch.load(args.init_weights, map_location=device))
     model = nn.DataParallel(core) if torch.cuda.device_count() > 1 else core
     ema = ModelEMA(core, build_model(cfg["encoder"], weights=None).to(device), cfg["ema_decay"])
     criterion = SegClsLoss(cfg["pos_weights"], cfg["cls_loss_weight"]).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
     total_steps = cfg["epochs"] * len(train_loader)
-    warmup_steps = cfg["warmup_epochs"] * len(train_loader)
+    warmup_steps = max(1, int(round(cfg["warmup_epochs"] * len(train_loader))))
 
     def lr_lambda(step):
         if step < warmup_steps:
@@ -113,12 +120,13 @@ def main():
     for epoch in range(1, cfg["epochs"] + 1):
         t0, running = time.time(), 0.0
         model.train()
-        for imgs, masks, _ in train_loader:
-            imgs, masks, labels = upscale_and_crop(imgs.to(device), masks.to(device), cfg)
+        for batch in train_loader:
+            imgs, masks, labels = upscale_and_crop(batch[0].to(device), batch[1].to(device), cfg)
+            valid = batch[3].to(device) if len(batch) > 3 else None
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device_type=device.type, enabled=use_amp):
                 seg_logits, cls_logits = model(imgs)
-            loss = criterion(seg_logits, cls_logits, masks, labels)
+            loss = criterion(seg_logits, cls_logits, masks, labels, valid)
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -162,8 +170,11 @@ def main():
     print("holdout:", {k: round(v, 4) for k, v in tuner.evaluate(rule).items()},
           "| strict at estimated test prior:", round(tuner.evaluate(rule, prior)["strict"], 4))
     params = rule_to_params(rule)
+    macro_rule = tuner.tune_macro()
+    print("macro (per-class average) rules:", {k: round(v, 4) for k, v in tuner.evaluate_macro(macro_rule).items()})
     with open(os.path.join(args.out_dir, "best_params.json"), "w") as fh:
-        json.dump({"params": params, "estimated_test_prior": dict(zip(CLASS_NAMES, map(float, prior)))}, fh, indent=2)
+        json.dump({"params": params, "macro_params": rule_to_params(macro_rule),
+                   "estimated_test_prior": dict(zip(CLASS_NAMES, map(float, prior)))}, fh, indent=2)
     write_submission(predict, sub_df, test_dir, params, os.path.join(args.out_dir, "submission.csv"), cfg)
 
 
