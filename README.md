@@ -174,6 +174,8 @@ python -m src.inference --data-dir $D --params outputs/r2_student_a/best_params.
        --weights outputs/r2_*/resnet34_unet_cls.pth
 # quick smoke test of a single model on a few images
 python -m src.train --data-dir $D --limit 64 --epochs 1
+# any training run can log to Weights & Biases (API key in the WANDB_API_KEY environment variable)
+python -m src.train --data-dir $D --out-dir outputs/teacher_a --wandb-project 24f1001238-t32026 --wandb-name teacher_a
 ```
 
 All runs use the same 80/20 combination-stratified holdout (seed 42), so holdout scores are comparable across versions.
