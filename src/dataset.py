@@ -58,10 +58,19 @@ def load_tables(data_dir):
 
 
 def load_pseudo_labels(pl_csv):
-    """Pseudo-label CSV written by src/pseudo_label.py -> (pivot_df, presence_df) indexed by test image id."""
+    """
+    Pseudo-label CSV written by src/pseudo_label.py -> (pivot_df, presence_df, valid_map) indexed by test image id.
+    valid_map is {image_id: (4,) 0/1 array} when the CSV has a per-class "valid" column (v15+), else None.
+    """
     pl_df = pd.read_csv(pl_csv)
     pl_df["image_id"] = pl_df["image_id"].astype(str)
-    return pivot_masks(pl_df)
+    pivot_df, presence_df = pivot_masks(pl_df)
+    valid_map = None
+    if "valid" in pl_df.columns:
+        vp = pl_df.pivot(index="image_id", columns="defect_type", values="valid")[CLASS_NAMES].fillna(0)
+        valid_map = {i: vp.loc[i].values.astype(np.float32) for i in vp.index}
+        presence_df = presence_df * (vp.loc[presence_df.index].values > 0)
+    return pivot_df, presence_df, valid_map
 
 
 def combination_split(presence_df, val_size=0.20, seed=SEED):
@@ -88,8 +97,13 @@ class DefectDataset(Dataset):
     img_dir: one folder, or {image_id: folder} when training images and pseudo-labelled test images are mixed.
     corrupt: None (clean), "random" (training, p = corrupt_p) or "fixed" (test-like holdout, identical every run);
     images listed in no_corrupt (pseudo-labelled test images, already noisy) are never corrupted.
+    valid_map: {image_id: (4,) 0/1 array}; classes with 0 are ignored by the loss (uncertain pseudo-labels, v15+).
+    idx_offset keeps the fixed holdout corruption identical when the holdout is processed in index ranges.
     """
-    def __init__(self, image_ids, img_dir, pivot_df=None, augment=False, corrupt=None, cfg=CFG, no_corrupt=()):
+    def __init__(self, image_ids, img_dir, pivot_df=None, augment=False, corrupt=None, cfg=CFG, no_corrupt=(),
+                 valid_map=None, idx_offset=0):
+        self.valid_map = valid_map
+        self.idx_offset = idx_offset
         self.image_ids = [str(i) for i in image_ids]
         self.img_dir = img_dir
         self.pivot_df = pivot_df
@@ -109,7 +123,7 @@ class DefectDataset(Dataset):
             if self.corrupt == "random" and torch.rand(1).item() < self.cfg["corrupt_p"]:
                 img = test_like_corruption(img, np.random.default_rng(int(torch.randint(0, 2**31 - 1, (1,)).item())), self.cfg)
             elif self.corrupt == "fixed":
-                img = test_like_corruption(img, np.random.default_rng(SEED * 100_000 + idx), self.cfg)
+                img = test_like_corruption(img, np.random.default_rng(SEED * 100_000 + self.idx_offset + idx), self.cfg)
         img = ((img.astype(np.float32) / 255.0 - NORM_MEAN) / NORM_STD).astype(np.float32)
         if self.pivot_df is None:
             return torch.from_numpy(img[None]), img_id
@@ -120,8 +134,12 @@ class DefectDataset(Dataset):
             if torch.rand(1).item() < 0.5:
                 img, masks = img[::-1, :], masks[:, ::-1, :]
         labels = (masks.reshape(len(CLASS_NAMES), -1).max(1) > 0).astype(np.float32)
-        return (torch.from_numpy(np.ascontiguousarray(img)[None]), torch.from_numpy(np.ascontiguousarray(masks)),
-                torch.from_numpy(labels))
+        out = (torch.from_numpy(np.ascontiguousarray(img)[None]), torch.from_numpy(np.ascontiguousarray(masks)),
+               torch.from_numpy(labels))
+        if self.valid_map is not None:
+            valid = self.valid_map.get(img_id)
+            out = out + (torch.from_numpy(np.ones(len(CLASS_NAMES), np.float32) if valid is None else valid),)
+        return out
 
 
 def rare_class_sampler(presence_df, train_ids, oversample=None):
