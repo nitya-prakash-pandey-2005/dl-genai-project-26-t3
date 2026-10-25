@@ -1,19 +1,19 @@
 """
-Pseudo-labelling of the unlabeled test images (Kaggle v14, public LB 0.70442).
+Pseudo-labelling of the unlabeled test images (Kaggle v14 -> v16, public LB 0.70442 -> 0.70904).
 
-A teacher ensemble predicts every test image; an image is kept only if EVERY class probability is confidently low
-(<= --lo) or high (>= --hi) and every confidently present class has a non-empty mask under the tuned rules. The kept
-masks are written in the train.csv format and used by `src.train --pl-csv` to train student models. No test labels
-are used.
+A teacher ensemble predicts every test image. Since v15 the selection is per (image, class): a class is a pseudo-label
+only where the ensemble is confident about it - absent if its probability is <= --lo, present if it is >= --hi and the
+tuned rule gives a non-empty mask. Uncertain classes get valid = 0 and are ignored by the loss, so every test image
+with at least one confident class is used (v14 kept only images where all four classes were confident: 1,470 of
+3,000; v16 used ~2,970). The CSV has the train.csv columns plus "valid" and is read by `src.train --pl-csv`.
+--whole-image reproduces the v14 selection. No test labels are used.
 
 Usage:
-    python -m src.pseudo_label --weights outputs/teacher_a/resnet34_unet_cls.pth outputs/teacher_b/resnet34_unet_cls.pth \
-                               --params outputs/teacher_a/best_params.json --out outputs/pseudo_labels.csv
+    python -m src.pseudo_label --weights outputs/teacher_a/resnet34_unet_cls.pth outputs/teacher_b/resnet34_unet_cls.pth                                --params outputs/teacher_a/best_params.json --out outputs/pseudo_labels.csv
 """
 import argparse
 import os
 
-import numpy as np
 import pandas as pd
 import torch
 from torch.utils.data import DataLoader
@@ -23,18 +23,25 @@ from src.dataset import DefectDataset, load_tables, rle_encode
 from src.inference import apply_rule, load_nets, load_params, predict_ensemble
 
 
-def select_pseudo_labels(image_ids, seg, cls, params, lo=0.15, hi=0.85):
-    """seg (N, 4, H, W) / cls (N, 4) probabilities -> long DataFrame (image_id, defect_type, mask_rle) of confident images."""
+def select_pseudo_labels(image_ids, seg, cls, params, lo=0.15, hi=0.85, whole_image=False):
+    """
+    seg (N, 4, H, W) / cls (N, 4) probabilities -> long DataFrame (image_id, defect_type, mask_rle, valid).
+    Per class: present if p >= hi with a non-empty mask, absent if p <= lo, otherwise valid = 0 (ignored in training).
+    whole_image=True keeps an image only if all four classes are valid (v14).
+    """
     rows = []
     for i, img_id in enumerate(image_ids):
-        if not np.all((cls[i] <= lo) | (cls[i] >= hi)):
-            continue
         masks = apply_rule(seg[i], cls[i], params)
-        if any(cls[i, c] >= hi and masks[c].sum() == 0 for c in range(len(CLASS_NAMES))):
-            continue
+        rec = []
         for c, name in enumerate(CLASS_NAMES):
-            rows.append({"image_id": img_id, "defect_type": name, "mask_rle": rle_encode(masks[c]) if masks[c].any() else ""})
-    return pd.DataFrame(rows, columns=["image_id", "defect_type", "mask_rle"])
+            present = bool(cls[i, c] >= hi and masks[c].any())
+            valid = present or bool(cls[i, c] <= lo)
+            rec.append({"image_id": img_id, "defect_type": name, "mask_rle": rle_encode(masks[c]) if present else "",
+                        "valid": int(valid)})
+        n_valid = sum(r["valid"] for r in rec)
+        if n_valid == len(CLASS_NAMES) or (n_valid and not whole_image):
+            rows.extend(rec)
+    return pd.DataFrame(rows, columns=["image_id", "defect_type", "mask_rle", "valid"])
 
 
 def main():
@@ -45,6 +52,7 @@ def main():
     ap.add_argument("--encoder", default=CFG["encoder"])
     ap.add_argument("--lo", type=float, default=0.15)
     ap.add_argument("--hi", type=float, default=0.85)
+    ap.add_argument("--whole-image", action="store_true", help="v14 selection: all four classes must be confident")
     ap.add_argument("--limit", type=int, default=0, help="only the first N test images (smoke test)")
     ap.add_argument("--out", default="outputs/pseudo_labels.csv")
     args = ap.parse_args()
@@ -60,12 +68,16 @@ def main():
     frames = []
     for imgs, ids in loader:
         seg, cls = predict_ensemble(nets, imgs.to(device))
-        frames.append(select_pseudo_labels(list(ids), seg.cpu().numpy(), cls.cpu().numpy(), params, args.lo, args.hi))
+        frames.append(select_pseudo_labels(list(ids), seg.cpu().numpy(), cls.cpu().numpy(), params, args.lo, args.hi,
+                                           args.whole_image))
     pl = pd.concat(frames, ignore_index=True)
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     pl.to_csv(args.out, index=False)
     kept = pl["image_id"].nunique()
-    print(f"{args.out}: {kept:,} of {len(test_ids):,} test images pseudo-labelled ({100 * kept / max(len(test_ids), 1):.1f}%)")
+    print(f"{args.out}: {kept:,} of {len(test_ids):,} test images have at least one confident class")
+    if len(pl):
+        per_class = pl.assign(present=pl["mask_rle"].str.strip() != "").groupby("defect_type")[["valid", "present"]].sum()
+        print(per_class.rename(columns={"valid": "confident pairs", "present": "pseudo-positive pairs"}).to_string())
 
 
 if __name__ == "__main__":
