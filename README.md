@@ -113,7 +113,8 @@ alarms (12% of clean strips). These are the targets for the next version.
 dl-genai-project-26-t3/
 ├── notebooks/
 │   ├── milestone-deliverables/
-│   │   └── milestone-1.ipynb          # Milestone 1: EDA, metrics, Q1–Q12 with outputs (= Kaggle v6)
+│   │   ├── milestone-1.ipynb          # Milestone 1: EDA, metrics, Q1–Q12 with outputs (= Kaggle v6)
+│   │   └── milestone-2.ipynb          # Milestone 2: RLE mechanics, EDA, Dataset design, baseline U-Net, Q1–Q8
 │   └── versions/                      # every scored Kaggle version, named vN_<change>_<public LB>.ipynb
 ├── src/
 │   ├── config.py                      # constants and the training configuration
@@ -126,7 +127,8 @@ dl-genai-project-26-t3/
 │   ├── pseudo_label.py                # teacher ensemble -> confident test images -> pseudo-label CSV
 │   └── inference.py                   # sliding-window TTA, ensemble averaging, submission writer
 ├── reports/
-│   └── milestone-1.pdf                # Milestone 1 report
+│   ├── milestone-1.pdf                # Milestone 1 report
+│   └── milestone-2.pdf                # Milestone 2 report
 ├── assets/                            # figures used in this README and the reports
 ├── data/                              # dataset location (git-ignored)
 ├── models/                            # trained weights (git-ignored; saved as Kaggle notebook outputs)
@@ -139,6 +141,7 @@ dl-genai-project-26-t3/
 | Milestone | Branch | Deliverables |
 |---|---|---|
 | 1. Data understanding, defect exploration & metrics | [`milestone-1`](../../tree/milestone-1) | [notebook](notebooks/milestone-deliverables/milestone-1.ipynb) · [report](reports/milestone-1.pdf) |
+| 2. RLE mechanics, EDA (co-occurrence vs. correlation, pixel exclusivity) & baseline segmentation pipeline | [`milestone-2`](../../tree/milestone-2) | [notebook](notebooks/milestone-deliverables/milestone-2.ipynb) · [report](reports/milestone-2.pdf) |
 
 Each milestone is developed on its own branch and merged into `main`; milestone branches are kept.
 
