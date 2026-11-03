@@ -93,11 +93,14 @@ memory test before submission (peak notebook RAM 3.1 GB).
     0.71737 with rules tuned on the pooled score and 0.71135 with rules tuned on the per-class (macro) average.
 16. **The holdout is easier than the test set.** 194 of 2,279 holdout strips (8.5%) have a near-copy in the training
     split (band-pass texture correlation ≥ 0.5, 83% with identical labels), against 10 of 3,000 test strips (0.3%).
+    More generally, holdout strips resemble training strips more than test strips do (median best-match correlation
+    0.175 vs. 0.116, 90th percentile 0.47 vs. 0.23), as if holdout and training strips came from the same coils.
     Together with the label shift this explains part of the steady 0.024–0.03 gap between holdout and leaderboard.
-17. **The test images are sharpened, not JPEG-compressed.** The test set shows almost no 8×8 JPEG block pattern
-    (blockiness 1.02; training 1.07; our noise/JPEG corruption 1.17) and has more fine-detail power than the
-    training images, mostly along the strip (test/train power ratio 1.24–1.41 horizontally vs. 1.11–1.17
-    vertically at periods below 31 px). The test-like corruption used since v8 does not reproduce this.
+17. **The test strips are noisier, not differently compressed.** Every training and test file is a JPEG with the
+    same quantization tables (quality ≈ 90). After re-weighting the training strips to the estimated test class mix,
+    the test strips still carry more noise (median noise σ 3.7 vs. 2.5) and weaker 8×8 block edges at the same noise
+    level, consistent with additive noise (σ up to ~6) before the final JPEG save. The v8–v17 corruption
+    (σ 1.5–7 + JPEG q65–92) has a similar noise level but much stronger compression than the test set.
 
 ## Best pipeline (v17)
 
@@ -119,8 +122,9 @@ memory test before submission (peak notebook RAM 3.1 GB).
 The public leaderboard has stayed 0.024–0.03 below the holdout estimate at the estimated test class mix
 (v14: 0.7347 expected, 0.70442 public; v16: 0.7357 expected, 0.70904 public; v17: 0.7411 expected, 0.71737 public).
 The weakest classes are still `defect_a` (FG Dice 0.47, 77% of defective strips detected) and `defect_b` (0.47, 70%),
-and `defect_c` raises false alarms on 12% of clean strips. Findings 16 and 17 point to the next version: a
-corruption model fitted to the test images, and a holdout without near-copies of training strips.
+and `defect_c` raises false alarms on 12% of clean strips. Findings 16 and 17 point to the next version: model and
+rule selection on a holdout re-weighted to the test set's similarity to the training strips, and a training
+corruption fitted to the test noise.
 
 ## Repository structure
 
