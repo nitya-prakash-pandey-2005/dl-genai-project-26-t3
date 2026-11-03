@@ -15,3 +15,4 @@ industrial-surface-defect-detection/
 notebooks/versions/*-template.ipynb
 notebooks/versions/v15_round2-selftraining-finetuned-ensemble.ipynb
 notebooks/versions/v16_selftraining-ensemble-memory-safe.ipynb
+notebooks/versions/v18_round3-students-similarity-weighted-3x.ipynb
