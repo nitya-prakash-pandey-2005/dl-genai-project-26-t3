@@ -138,12 +138,12 @@ dl-genai-project-26-t3/
 ├── src/
 │   ├── config.py                      # constants and the training configuration
 │   ├── dataset.py                     # RLE, combination split, test-like corruption, dataset, sampler, pseudo-label loading
-│   ├── models.py                      # U-Net + classification head, EMA, scratch U-Net
+│   ├── models.py                      # U-Net / scSE U-Net + classification head, EMA, scratch U-Net
 │   ├── losses.py                      # BCE + positive-pair Dice + classification BCE
-│   ├── metrics.py                     # strict / Q8 competition score, component filtering
-│   ├── postprocess.py                 # rule sweeps, label-shift estimation, prior-corrected tuning
+│   ├── metrics.py                     # strict / Q8 competition score, component filtering (min area + hysteresis)
+│   ├── postprocess.py                 # rule sweeps, label-shift estimation, prior-corrected tuning, PL thresholds
 │   ├── train.py                       # trains one teacher or student, tunes rules, writes a submission
-│   ├── pseudo_label.py                # teacher ensemble -> confident test images -> pseudo-label CSV
+│   ├── pseudo_label.py                # teacher ensemble -> per-class confident pseudo-labels (CSV)
 │   └── inference.py                   # sliding-window TTA, ensemble averaging, submission writer
 ├── reports/
 │   ├── milestone-1.pdf                # Milestone 1 report
@@ -170,8 +170,8 @@ Each milestone is developed on its own branch and merged into `main`; milestone 
 *GPU T4 x2* with *Internet on* (ImageNet weights), and *Save & Run All* / *Submit*. The v16 notebook needs about 6.2 h;
 v17 needs about 9 h and the output of v16 attached as an input dataset (its trained models are the starting point).
 
-**Locally / scripts** (the v16 recipe step by step; the data folder must contain `train.csv`, `sample_submission.csv`,
-`train/` and `test/`):
+**Locally / scripts** (the v16 recipe step by step, then the v17 noisy students; the data folder must contain
+`train.csv`, `sample_submission.csv`, `train/` and `test/`):
 
 ```bash
 pip install -r requirements.txt
@@ -195,6 +195,12 @@ done
 # 5. ensemble submission of the round-2 models
 python -m src.inference --data-dir $D --params outputs/r2_student_a/best_params.json --out submission.csv \
        --weights outputs/r2_*/resnet34_unet_cls.pth
+# 6. v17: noisy students from scratch (plain and scSE decoders) on per-class pseudo-labels of the round-2 ensemble;
+#    pseudo_label.py uses the precision / NPV thresholds that train.py stores in best_params.json
+python -m src.pseudo_label --data-dir $D --params outputs/r2_student_a/best_params.json --out outputs/pseudo_labels_r3.csv \
+       --weights outputs/r2_*/resnet34_unet_cls.pth
+python -m src.train --data-dir $D --out-dir outputs/ns_a --seed 101 --arch unet_scse --epochs 34 \
+       --pl-csv outputs/pseudo_labels_r3.csv
 # quick smoke test of a single model on a few images
 python -m src.train --data-dir $D --limit 64 --epochs 1
 # any training run can log to Weights & Biases (API key in the WANDB_API_KEY environment variable)
