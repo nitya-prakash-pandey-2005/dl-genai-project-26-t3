@@ -1,5 +1,7 @@
 """
-Inference: 2x upscaling, sliding windows + flip TTA, ensemble averaging, per-class rules and the Kaggle submission file.
+Inference: 2x upscaling, sliding windows + flip TTA, ensemble averaging, per-class rules (gate, pixel threshold,
+component peak threshold, minimum area) and the Kaggle submission file. U-Net and scSE U-Net weights can be mixed in
+one ensemble; the architecture of every weight file is detected from its parameters.
 
 Usage (weights + rules from src/train.py; several --weights are averaged as an ensemble):
     python -m src.inference --weights outputs/teacher/resnet34_unet_cls.pth outputs/student/resnet34_unet_cls.pth \
@@ -19,7 +21,7 @@ from torch.utils.data import DataLoader
 
 from src.config import CFG, CLASS_NAMES, find_data_dir
 from src.dataset import DefectDataset, load_tables, rle_encode
-from src.metrics import remove_small_components
+from src.metrics import filter_components
 
 
 @torch.no_grad()
@@ -48,12 +50,13 @@ def predict_with(net, imgs, cfg=CFG, tta=True, use_amp=True):
 
 
 def load_nets(weight_paths, encoder, device):
-    """Loads one or more trained models (same encoder) for inference."""
-    from src.models import build_model
+    """Loads one or more trained models (same encoder, U-Net or scSE U-Net) for inference."""
+    from src.models import arch_of_weights, build_model
     nets = []
     for path in weight_paths:
-        net = build_model(encoder, weights=None)
-        net.load_state_dict(torch.load(path, map_location="cpu"))
+        state = torch.load(path, map_location="cpu")
+        net = build_model(encoder, weights=None, arch=arch_of_weights(state, encoder))
+        net.load_state_dict(state)
         net = net.to(device).eval()
         nets.append(nn.DataParallel(net) if torch.cuda.device_count() > 1 else net)
     return nets
@@ -73,7 +76,8 @@ def apply_rule(seg, cls, params):
         if cls[c] < p["cls_threshold"]:
             out.append(np.zeros(seg.shape[-2:], dtype=np.uint8))
         else:
-            out.append(remove_small_components(seg[c] > p["pixel_threshold"], p["min_area"]))
+            out.append(filter_components(seg[c] > float(p["pixel_threshold"]), seg[c], p["min_area"],
+                                         p.get("component_threshold", 0.0)))
     return out
 
 
@@ -115,7 +119,8 @@ def main():
     ap = argparse.ArgumentParser(description="Write a Kaggle submission from trained weights and tuned rules")
     ap.add_argument("--data-dir", default=None)
     ap.add_argument("--weights", required=True, nargs="+", help="one or more weight files (averaged as an ensemble)")
-    ap.add_argument("--params", required=True, help="JSON with per-class cls_threshold / pixel_threshold / min_area")
+    ap.add_argument("--params", required=True,
+                    help="JSON with per-class cls_threshold / pixel_threshold / component_threshold / min_area")
     ap.add_argument("--encoder", default=CFG["encoder"])
     ap.add_argument("--out", default="submission.csv")
     args = ap.parse_args()

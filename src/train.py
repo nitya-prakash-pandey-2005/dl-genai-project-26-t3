@@ -1,11 +1,13 @@
 """
-Training script for one model of the best pipeline (Kaggle v10 recipe; v14-v16 add pseudo-labelled students):
-ResNet-34 U-Net + classification gate, 2x-resolution crop training, EMA, rare-class sampling, test-like corruption,
-then label-shift-aware per-class rule tuning on the test-like holdout and the submission file.
+Training script for one model of the best pipeline (Kaggle v10 recipe; v14-v17 add pseudo-labelled students):
+ResNet-34 U-Net (optionally with scSE decoder attention, v17) + classification gate, 2x-resolution crop training, EMA,
+rare-class sampling, test-like corruption, then label-shift-aware per-class rule tuning on the test-like holdout
+(with the v17 hysteresis component threshold), pseudo-label thresholds for src/pseudo_label.py and the submission file.
 
 Usage:
     python -m src.train --data-dir industrial-surface-defect-detection/public --out-dir outputs/teacher_a --seed 42
     python -m src.train ... --out-dir outputs/student_a --seed 7 --pl-csv outputs/pseudo_labels.csv   # student (v14)
+    python -m src.train ... --out-dir outputs/student_c --seed 101 --arch unet_scse --epochs 34 --pl-csv ...  # v17
     python -m src.train ... --out-dir outputs/round2_a --pl-csv outputs/pseudo_labels_r2.csv                         --init-weights outputs/student_a/resnet34_unet_cls.pth --epochs 5 --lr 1e-4 --warmup-epochs 0.3
                                                        # round-2 fine-tuning on round-1 ensemble pseudo-labels (v15/v16)
     python -m src.train --limit 64 --epochs 1          # quick smoke test on a few images
@@ -78,6 +80,7 @@ def main():
     ap.add_argument("--data-dir", default=None)
     ap.add_argument("--out-dir", default="outputs")
     ap.add_argument("--encoder", default=CFG["encoder"])
+    ap.add_argument("--arch", default="unet", choices=["unet", "unet_scse"], help="unet_scse: scSE decoder attention (v17)")
     ap.add_argument("--epochs", type=int, default=CFG["epochs"])
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--pl-csv", default="", help="pseudo-labels from src/pseudo_label.py (trains a student, v14)")
@@ -122,11 +125,11 @@ def main():
     val_loader = DataLoader(DefectDataset(val_ids, train_dir, pivot_df, corrupt="fixed", cfg=cfg),
                             batch_size=cfg["batch_size"], shuffle=False, **kw)
 
-    core = build_model(cfg["encoder"], weights=None if args.init_weights else "imagenet").to(device)
+    core = build_model(cfg["encoder"], weights=None if args.init_weights else "imagenet", arch=args.arch).to(device)
     if args.init_weights:
         core.load_state_dict(torch.load(args.init_weights, map_location=device))
     model = nn.DataParallel(core) if torch.cuda.device_count() > 1 else core
-    ema = ModelEMA(core, build_model(cfg["encoder"], weights=None).to(device), cfg["ema_decay"])
+    ema = ModelEMA(core, build_model(cfg["encoder"], weights=None, arch=args.arch).to(device), cfg["ema_decay"])
     criterion = SegClsLoss(cfg["pos_weights"], cfg["cls_loss_weight"]).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
     total_steps = cfg["epochs"] * len(train_loader)
@@ -202,9 +205,14 @@ def main():
     params = rule_to_params(rule)
     macro_rule = tuner.tune_macro()
     print("macro (per-class average) rules:", {k: round(v, 4) for k, v in tuner.evaluate_macro(macro_rule).items()})
+    pl_lo, pl_hi = tuner.pl_thresholds(rule, prior)
+    print("pseudo-label thresholds (absent if p <= lo, present if p >= hi):",
+          {c: (float(a), float(b)) for c, a, b in zip(CLASS_NAMES, pl_lo, pl_hi)})
     with open(os.path.join(args.out_dir, "best_params.json"), "w") as fh:
         json.dump({"params": params, "macro_params": rule_to_params(macro_rule),
-                   "estimated_test_prior": dict(zip(CLASS_NAMES, map(float, prior)))}, fh, indent=2)
+                   "estimated_test_prior": dict(zip(CLASS_NAMES, map(float, prior))),
+                   "pl_thresholds": {c: {"lo": float(a), "hi": float(b)} for c, a, b in zip(CLASS_NAMES, pl_lo, pl_hi)}},
+                  fh, indent=2)
     write_submission(predict, sub_df, test_dir, params, os.path.join(args.out_dir, "submission.csv"), cfg)
     if run is not None:
         try:

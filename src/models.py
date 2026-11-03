@@ -1,7 +1,9 @@
 """
 Models:
 - build_model: U-Net (segmentation_models_pytorch) with an ImageNet encoder, 1-channel stem and a
-  classification head on the encoder bottleneck (image-level "class present" logits) -> (seg_logits, cls_logits)
+  classification head on the encoder bottleneck (image-level "class present" logits) -> (seg_logits, cls_logits);
+  arch="unet_scse" adds scSE attention to the decoder blocks (v17)
+- arch_of_weights: the architecture ("unet" / "unet_scse") a saved state dict belongs to
 - ModelEMA: exponential moving average of the weights (used for validation and inference)
 - ScratchUNet: the 4-stage U-Net built from native PyTorch layers (Milestone 1 / Kaggle v2 baseline)
 """
@@ -11,10 +13,27 @@ import torch.nn as nn
 from src.config import CLASS_NAMES
 
 
-def build_model(encoder="resnet34", weights="imagenet", n_classes=len(CLASS_NAMES)):
+ARCHS = ("unet", "unet_scse")
+
+
+def build_model(encoder="resnet34", weights="imagenet", n_classes=len(CLASS_NAMES), arch="unet"):
     import segmentation_models_pytorch as smp
+    if arch not in ARCHS:
+        raise ValueError(f"unknown architecture {arch}")
     return smp.Unet(encoder_name=encoder, encoder_weights=weights, in_channels=1, classes=n_classes,
+                    decoder_attention_type="scse" if arch == "unet_scse" else None,
                     aux_params={"classes": n_classes, "pooling": "avg", "dropout": 0.3})
+
+
+def arch_of_weights(state_dict, encoder="resnet34"):
+    """Architecture whose parameters match state_dict exactly (plain and scSE U-Nets have different keys)."""
+    for arch in ARCHS:
+        try:
+            build_model(encoder, weights=None, arch=arch).load_state_dict(state_dict)
+            return arch
+        except RuntimeError:
+            continue
+    raise ValueError("the weights match neither a U-Net nor an scSE U-Net with this encoder")
 
 
 class ModelEMA:
