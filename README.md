@@ -133,7 +133,8 @@ dl-genai-project-26-t3/
 ├── notebooks/
 │   ├── milestone-deliverables/
 │   │   ├── milestone-1.ipynb          # Milestone 1: EDA, metrics, Q1–Q12 with outputs (= Kaggle v6)
-│   │   └── milestone-2.ipynb          # Milestone 2: RLE mechanics, EDA, Dataset design, baseline U-Net, Q1–Q8
+│   │   ├── milestone-2.ipynb          # Milestone 2: RLE mechanics, EDA, Dataset design, baseline U-Net, Q1–Q8
+│   │   └── milestone-3.ipynb          # Milestone 3: encoder geometry, backbones, ASPP, loss design, 5-epoch study, Q1–Q9
 │   └── versions/                      # every scored Kaggle version, named vN_<change>_<public LB>.ipynb
 ├── src/
 │   ├── config.py                      # constants and the training configuration
@@ -147,7 +148,8 @@ dl-genai-project-26-t3/
 │   └── inference.py                   # sliding-window TTA, ensemble averaging, submission writer
 ├── reports/
 │   ├── milestone-1.pdf                # Milestone 1 report
-│   └── milestone-2.pdf                # Milestone 2 report
+│   ├── milestone-2.pdf                # Milestone 2 report
+│   └── milestone-3.pdf                # Milestone 3 report
 ├── assets/                            # figures used in this README and the reports
 ├── data/                              # dataset location (git-ignored)
 ├── models/                            # trained weights (git-ignored; saved as Kaggle notebook outputs)
@@ -161,6 +163,7 @@ dl-genai-project-26-t3/
 |---|---|---|
 | 1. Data understanding, defect exploration & metrics | [`milestone-1`](../../tree/milestone-1) | [notebook](notebooks/milestone-deliverables/milestone-1.ipynb) · [report](reports/milestone-1.pdf) |
 | 2. RLE mechanics, EDA (co-occurrence vs. correlation, pixel exclusivity) & baseline segmentation pipeline | [`milestone-2`](../../tree/milestone-2) | [notebook](notebooks/milestone-deliverables/milestone-2.ipynb) · [report](reports/milestone-2.pdf) |
+| 3. Encoder geometry, pretrained backbones (parameter audit, grayscale adaptation), ASPP, loss design & scratch vs. pretrained study | [`milestone-3`](../../tree/milestone-3) | [notebook](notebooks/milestone-deliverables/milestone-3.ipynb) · [report](reports/milestone-3.pdf) |
 
 Each milestone is developed on its own branch and merged into `main`; milestone branches are kept.
 
