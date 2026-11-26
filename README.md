@@ -183,7 +183,8 @@ dl-genai-project-26-t3/
 │   │   ├── milestone-1.ipynb          # Milestone 1: EDA, metrics, Q1–Q12 with outputs (= Kaggle v6)
 │   │   ├── milestone-2.ipynb          # Milestone 2: RLE mechanics, EDA, Dataset design, baseline U-Net, Q1–Q8
 │   │   ├── milestone-3.ipynb          # Milestone 3: encoder geometry, backbones, ASPP, loss design, 5-epoch study, Q1–Q9
-│   │   └── milestone-4.ipynb          # Milestone 4: imbalance, sampler, LR schedule, early stopping, AMP, metric governance, OFAT, Q1–Q10
+│   │   ├── milestone-4.ipynb          # Milestone 4: imbalance, sampler, LR schedule, early stopping, AMP, metric governance, OFAT, Q1–Q10
+│   │   └── milestone-5.ipynb          # Milestone 5: thresholds, connected components, TTA, ensembling, inference budget, Q1–Q9
 │   └── versions/                      # every scored Kaggle version, named vN_<change>_<public LB>.ipynb
 ├── models/                            # fp16 weights of the three final-notebook models (scratch, ResNet-34, scSE U-Net)
 ├── results/                           # per model: submission.csv, tuned rules + holdout metrics; training history
@@ -202,12 +203,13 @@ dl-genai-project-26-t3/
 │   ├── milestone-1.pdf                # Milestone 1 report
 │   ├── milestone-2.pdf                # Milestone 2 report
 │   ├── milestone-3.pdf                # Milestone 3 report
-│   └── milestone-4.pdf                # Milestone 4 report
+│   ├── milestone-4.pdf                # Milestone 4 report
+│   └── milestone-5.pdf                # Milestone 5 report
 ├── assets/
 │   ├── architectures/                 # diagrams of the three models, the pipeline and the v17 self-training
 │   ├── eda/                           # exploratory-analysis figures
 │   ├── final-notebook/                # every figure of the final notebook
-│   ├── milestone-1/ … milestone-4/    # figures of each milestone report
+│   ├── milestone-1/ … milestone-5/    # figures of each milestone report
 │   └── results/                       # leaderboard progress and training curves
 ├── requirements.txt
 └── README.md
@@ -221,6 +223,7 @@ dl-genai-project-26-t3/
 | 2. RLE mechanics, EDA (co-occurrence vs. correlation, pixel exclusivity) & baseline segmentation pipeline | [`milestone-2`](../../tree/milestone-2) | [notebook](notebooks/milestone-deliverables/milestone-2.ipynb) · [report](reports/milestone-2.pdf) |
 | 3. Encoder geometry, pretrained backbones (parameter audit, grayscale adaptation), ASPP, loss design & scratch vs. pretrained study | [`milestone-3`](../../tree/milestone-3) | [notebook](notebooks/milestone-deliverables/milestone-3.ipynb) · [report](reports/milestone-3.pdf) |
 | 4. Multi-level class imbalance & square-root sampling, optimization dynamics (warmup + cosine, early stopping, AMP, accumulation), metric governance & OFAT experiments | [`milestone-4`](../../tree/milestone-4) | [notebook](notebooks/milestone-deliverables/milestone-4.ipynb) · [report](reports/milestone-4.pdf) |
+| 5. Probability maps to masks (thresholds, strict inequality), connected-component filtering and its recall cost, flip TTA, ensembling, inference under memory/time limits | [`milestone-5`](../../tree/milestone-5) | [notebook](notebooks/milestone-deliverables/milestone-5.ipynb) · [report](reports/milestone-5.pdf) |
 
 Each milestone is developed on its own branch and merged into `main`; milestone branches are kept.
 
