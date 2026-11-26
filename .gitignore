@@ -2,10 +2,10 @@ __pycache__/
 *.py[cod]
 wandb/
 data/
-models/
 outputs/
 notes/
 *.pth
+!models/*.pth
 *.pt
 *.ckpt
 .ipynb_checkpoints/

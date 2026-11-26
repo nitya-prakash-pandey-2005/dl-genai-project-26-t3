@@ -1,0 +1,37 @@
+{
+ "model": "Scratch U-Net",
+ "rules": {
+  "defect_a": {
+   "gate": 0.3,
+   "pixel_threshold": 0.6,
+   "min_area": 50
+  },
+  "defect_b": {
+   "gate": 0.0,
+   "pixel_threshold": 0.7,
+   "min_area": 400
+  },
+  "defect_c": {
+   "gate": 0.0,
+   "pixel_threshold": 0.4,
+   "min_area": 200
+  },
+  "defect_d": {
+   "gate": 0.0,
+   "pixel_threshold": 0.4,
+   "min_area": 800
+  }
+ },
+ "holdout_tuned": {
+  "official": 0.6501808470164112,
+  "strict": 0.6084313882928769,
+  "naive_dice": 0.7459469196938242,
+  "fg_dice": 0.5323054267376139,
+  "fp_score": 0.9948059255394951,
+  "empty_acc": 0.7860586319218241,
+  "pixel_f1": 0.5082642068345441,
+  "pixel_accuracy": 0.990858394795209,
+  "presence_accuracy": 0.7989249670908293,
+  "presence_f1": 0.5769674590353104
+ }
+}
