@@ -115,7 +115,7 @@ memory test before submission (peak notebook RAM 3.1 GB).
 | Inference | 3 overlapping windows × 3 flips; class probability = max over windows; average of the 7 fine-tuned models (chosen among 7 candidate ensembles on the holdout) |
 | Rules | per class: classifier gate × pixel threshold × component peak threshold (hysteresis) × minimum component area, tuned on a test-like holdout re-weighted to the estimated test class prior |
 
-<p align="center"><img src="assets/v10/training_curves.png" width="820" alt="v10 training loss and holdout metrics by epoch"></p>
+<p align="center"><img src="assets/results/v10_training_curves.png" width="820" alt="v10 training loss and holdout metrics by epoch"></p>
 
 ## Where it stands
 
@@ -152,9 +152,11 @@ dl-genai-project-26-t3/
 │   ├── milestone-2.pdf                # Milestone 2 report
 │   ├── milestone-3.pdf                # Milestone 3 report
 │   └── milestone-4.pdf                # Milestone 4 report
-├── assets/                            # figures used in this README and the reports
-├── data/                              # dataset location (git-ignored)
-├── models/                            # trained weights (git-ignored; saved as Kaggle notebook outputs)
+├── assets/
+│   ├── architectures/                 # diagrams of the three models, the pipeline and the v17 self-training
+│   ├── eda/                           # exploratory-analysis figures
+│   ├── milestone-1/ … milestone-4/    # figures of each milestone report
+│   └── results/                       # leaderboard progress and training curves
 ├── requirements.txt
 └── README.md
 ```

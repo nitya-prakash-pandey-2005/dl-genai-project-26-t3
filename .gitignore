@@ -1,8 +1,10 @@
 __pycache__/
 *.py[cod]
 wandb/
-data/*
-!data/.gitkeep
+data/
+models/
+outputs/
+notes/
 *.pth
 *.pt
 *.ckpt
