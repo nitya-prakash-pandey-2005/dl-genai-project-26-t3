@@ -25,6 +25,50 @@ Score = 0.70 × Foreground Dice (pairs with a defect)
 
 A single stray pixel on a clean mask costs that pair, so deciding *whether* a mask is empty matters as much as its shape.
 
+## Approach at a glance
+
+<p align="center"><img src="assets/architectures/pipeline_overview.png" width="900" alt="Pipeline from train.csv through RLE decoding, EDA, stratified split, data pipeline, training, rule tuning to submission.csv"></p>
+
+The end-to-end, fully explained version of this pipeline is the **final notebook**
+[`notebooks/surfaceguard-final.ipynb`](notebooks/surfaceguard-final.ipynb): problem statement, EDA (8 figures with key
+findings), metric baselines, data pipeline, the three models below trained under identical settings, rule tuning,
+error analysis and the submission. The full write-up is the **final report** [`reports/final-report.pdf`](reports/final-report.pdf).
+
+## Models
+
+Three U-Nets, all with a 1-channel input, 4 mask logits per pixel and a classification head whose presence
+probabilities gate the masks:
+
+| Model | Encoder | Start weights | Parameters | Role |
+|---|---|---|---|---|
+| Scratch U-Net | 3 conv stages (32 → 64 → 128), 256-channel bottleneck | random | 1.93 M | built from scratch (Kaggle v2, Milestone 2 baseline) |
+| ResNet-34 U-Net | ResNet-34 (3/4/6/3 residual blocks) | ImageNet | 24.43 M | pretrained backbone of every leaderboard version |
+| scSE U-Net | ResNet-34 + scSE attention in every decoder block | ImageNet | 24.55 M | own choice; half of the best (v17) ensemble |
+
+**Comparison on the same 2,279-strip holdout** (final notebook, identical settings: native 128 × 800, 10 epochs, AdamW,
+warmup + cosine, AMP, EMA; each model with its own tuned rules and flip TTA). W&B runs: `final-scratch_unet`,
+`final-resnet34_unet`, `final-scse_unet` (group `final-notebook`).
+
+| Model | Strict (default rule) | Strict (tuned) | Official | F1 (Dice) | Presence F1 | Presence accuracy | Weights | Submission |
+|---|---|---|---|---|---|---|---|---|
+| Scratch U-Net | 0.471 | 0.608 | 0.650 | 0.532 | 0.577 | 0.799 | [3.9 MB](models/scratch_unet.pth) | [csv](results/scratch_unet/submission.csv) |
+| ResNet-34 U-Net | 0.676 | 0.700 | 0.716 | 0.606 | **0.757** | **0.911** | [49 MB](models/resnet34_unet.pth) | [csv](results/resnet34_unet/submission.csv) |
+| **scSE U-Net** | **0.677** | **0.710** | **0.730** | **0.628** | 0.744 | 0.902 | [49 MB](models/scse_unet.pth) | [csv](results/scse_unet/submission.csv) |
+
+Pretraining is worth about +0.1: after one epoch the ResNet-34 U-Net (0.550) already beats the scratch U-Net after ten
+(0.471). scSE attention adds +0.010 tuned strict and the best Dice. Pixel accuracy is 99.4–99.6% for all three
+models and cannot separate them, which is why F1/Dice and the competition score are used.
+
+<p align="center"><img src="assets/final-notebook/model_comparison.png" width="820" alt="Official, strict, Dice, presence F1 and presence accuracy of the three models"></p>
+<p align="center"><img src="assets/final-notebook/training_curves.png" width="900" alt="Loss, Dice and strict score per epoch for the three models"></p>
+
+<details open><summary><b>Architecture diagrams</b></summary>
+
+<p align="center"><img src="assets/architectures/scratch_unet_architecture.png" width="900" alt="Scratch U-Net architecture"></p>
+<p align="center"><img src="assets/architectures/resnet34_unet_architecture.png" width="900" alt="ResNet-34 U-Net architecture"></p>
+<p align="center"><img src="assets/architectures/scse_unet_architecture.png" width="900" alt="scSE U-Net architecture"></p>
+</details>
+
 ## Results
 
 <p align="center"><img src="assets/results/leaderboard_by_version.png" width="860" alt="Public leaderboard score rising from 0.273 (v1) to 0.717 (v17), above the 0.65 cutoff and below the 0.78 leaderboard top"></p>
@@ -104,6 +148,8 @@ memory test before submission (peak notebook RAM 3.1 GB).
 
 ## Best pipeline (v17)
 
+<p align="center"><img src="assets/architectures/selftraining_v17.png" width="900" alt="v17 self-training: v16 ensemble, test pseudo-labels, four noisy students, refreshed pseudo-labels, seven fine-tuned models, ensemble inference, rules, submission"></p>
+
 | Stage | Choice |
 |---|---|
 | Input | 1 channel, dataset z-score (μ = 0.344, σ = 0.186), **upscaled 2× to 256×1600** |
@@ -131,12 +177,16 @@ corruption fitted to the test noise.
 ```text
 dl-genai-project-26-t3/
 ├── notebooks/
+│   ├── surfaceguard-final.ipynb       # final, fully explained notebook: EDA, three models, rules, evaluation, submission
+│   ├── final-notebook-wandb-logging.ipynb  # logs the final notebook's three runs to W&B from its training history
 │   ├── milestone-deliverables/
 │   │   ├── milestone-1.ipynb          # Milestone 1: EDA, metrics, Q1–Q12 with outputs (= Kaggle v6)
 │   │   ├── milestone-2.ipynb          # Milestone 2: RLE mechanics, EDA, Dataset design, baseline U-Net, Q1–Q8
 │   │   ├── milestone-3.ipynb          # Milestone 3: encoder geometry, backbones, ASPP, loss design, 5-epoch study, Q1–Q9
 │   │   └── milestone-4.ipynb          # Milestone 4: imbalance, sampler, LR schedule, early stopping, AMP, metric governance, OFAT, Q1–Q10
 │   └── versions/                      # every scored Kaggle version, named vN_<change>_<public LB>.ipynb
+├── models/                            # fp16 weights of the three final-notebook models (scratch, ResNet-34, scSE U-Net)
+├── results/                           # per model: submission.csv, tuned rules + holdout metrics; training history
 ├── src/
 │   ├── config.py                      # constants and the training configuration
 │   ├── dataset.py                     # RLE, combination split, test-like corruption, dataset, sampler, pseudo-label loading
@@ -148,6 +198,7 @@ dl-genai-project-26-t3/
 │   ├── pseudo_label.py                # teacher ensemble -> per-class confident pseudo-labels (CSV)
 │   └── inference.py                   # sliding-window TTA, ensemble averaging, submission writer
 ├── reports/
+│   ├── final-report.pdf               # final project report
 │   ├── milestone-1.pdf                # Milestone 1 report
 │   ├── milestone-2.pdf                # Milestone 2 report
 │   ├── milestone-3.pdf                # Milestone 3 report
@@ -155,6 +206,7 @@ dl-genai-project-26-t3/
 ├── assets/
 │   ├── architectures/                 # diagrams of the three models, the pipeline and the v17 self-training
 │   ├── eda/                           # exploratory-analysis figures
+│   ├── final-notebook/                # every figure of the final notebook
 │   ├── milestone-1/ … milestone-4/    # figures of each milestone report
 │   └── results/                       # leaderboard progress and training curves
 ├── requirements.txt
