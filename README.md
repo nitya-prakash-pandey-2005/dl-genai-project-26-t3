@@ -49,6 +49,11 @@ probabilities gate the masks:
 | scSE U-Net | ResNet-34 + scSE attention in every decoder block | ImageNet | 24.55 M | own choice; half of the v17 ensemble |
 | ConvNeXt-Tiny U-Net | ConvNeXt-Tiny (`timm`: 4×4 patchify stem, 7×7 depthwise convs, LayerNorm, GELU) | ImageNet | 31.93 M | added in v19; best single model of the project (0.7245 holdout) |
 
+Weights of the ConvNeXt-Tiny U-Net: [`models/convnext_unet.pth`](models/convnext_unet.pth) (fp16, 64 MB; load with
+`src.models.build_model("tu-convnext_tiny", weights=None)` after converting the tensors to float). The tuned per-class
+rules and the full v19 model list are in [`models/v19_best_params.json`](models/v19_best_params.json); its `params`
+were tuned for the submitted 6-model ensemble (`new+hi`), not for this single model.
+
 **Comparison on the same 2,279-strip holdout** (three-model notebook, identical settings: native 128 × 800, 10 epochs, AdamW,
 warmup + cosine, AMP, EMA; each model with its own tuned rules and flip TTA). W&B runs: `final-scratch_unet`,
 `final-resnet34_unet`, `final-scse_unet` (group `final-notebook`).
@@ -221,7 +226,8 @@ dl-genai-project-26-t3/
 │   │   ├── milestone-4.ipynb          # Milestone 4: imbalance, sampler, LR schedule, early stopping, AMP, metric governance, OFAT, Q1–Q10
 │   │   └── milestone-5.ipynb          # Milestone 5: thresholds, connected components, TTA, ensembling, inference budget, Q1–Q9
 │   └── versions/                      # every scored Kaggle version, named vN_<change>_<public LB>.ipynb
-├── models/                            # fp16 weights of the three-model notebook (scratch, ResNet-34, scSE U-Net)
+├── models/                            # fp16 weights: the three-model notebook (scratch, ResNet-34, scSE U-Net) and the
+│                                      # v19 ConvNeXt-Tiny U-Net; v19_best_params.json = v19 rules + model list
 ├── results/                           # three-model notebook: per model submission.csv, tuned rules + holdout metrics;
 │                                      # v19/: model pool, candidate ensembles, per-class results, similarity weights
 ├── src/

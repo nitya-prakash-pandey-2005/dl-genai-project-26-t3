@@ -1,0 +1,338 @@
+{
+  "final_ensemble": "new+hi",
+  "combo": [
+    [
+      "new",
+      4
+    ],
+    [
+      "hi",
+      2
+    ]
+  ],
+  "params": {
+    "defect_a": {
+      "cls_threshold": 0.2,
+      "pixel_threshold": 0.3,
+      "component_threshold": 0.75,
+      "min_area": 0
+    },
+    "defect_b": {
+      "cls_threshold": 0.0,
+      "pixel_threshold": 0.75,
+      "component_threshold": 0.0,
+      "min_area": 200
+    },
+    "defect_c": {
+      "cls_threshold": 0.2,
+      "pixel_threshold": 0.35,
+      "component_threshold": 0.75,
+      "min_area": 0
+    },
+    "defect_d": {
+      "cls_threshold": 0.0,
+      "pixel_threshold": 0.4,
+      "component_threshold": 0.75,
+      "min_area": 300
+    }
+  },
+  "estimated_test_prior": {
+    "defect_a": 0.1646352138031494,
+    "defect_b": 0.1199852098515583,
+    "defect_c": 0.46892205932034775,
+    "defect_d": 0.3362302584546802
+  },
+  "unweighted": {
+    "ensemble": "base+new",
+    "combo": [
+      [
+        "base",
+        7
+      ],
+      [
+        "new",
+        4
+      ]
+    ],
+    "params": {
+      "defect_a": {
+        "cls_threshold": 0.2,
+        "pixel_threshold": 0.35,
+        "component_threshold": 0.9,
+        "min_area": 100
+      },
+      "defect_b": {
+        "cls_threshold": 0.4,
+        "pixel_threshold": 0.6,
+        "component_threshold": 0.0,
+        "min_area": 200
+      },
+      "defect_c": {
+        "cls_threshold": 0.2,
+        "pixel_threshold": 0.4,
+        "component_threshold": 0.75,
+        "min_area": 100
+      },
+      "defect_d": {
+        "cls_threshold": 0.2,
+        "pixel_threshold": 0.4,
+        "component_threshold": 0.0,
+        "min_area": 300
+      }
+    },
+    "estimated_test_prior": {
+      "defect_a": 0.15492410980538499,
+      "defect_b": 0.07776940744143317,
+      "defect_c": 0.45369007359441416,
+      "defect_d": 0.35354497615007524
+    }
+  },
+  "similarity_weights": {
+    "holdout %": {
+      "0.00-0.08": 6.93,
+      "0.08-0.10": 10.97,
+      "0.10-0.12": 11.28,
+      "0.12-0.14": 9.26,
+      "0.14-0.16": 7.28,
+      "0.16-0.18": 5.53,
+      "0.18-0.20": 4.74,
+      "0.20-0.25": 10.53,
+      "0.25-0.30": 8.16,
+      "0.30-0.40": 10.57,
+      "0.40-0.50": 6.19,
+      "0.50-1.01": 8.56
+    },
+    "test %": {
+      "0.00-0.08": 15.33,
+      "0.08-0.10": 19.9,
+      "0.10-0.12": 20.1,
+      "0.12-0.14": 12.43,
+      "0.14-0.16": 7.03,
+      "0.16-0.18": 5.53,
+      "0.18-0.20": 4.17,
+      "0.20-0.25": 7.43,
+      "0.25-0.30": 3.73,
+      "0.30-0.40": 3.27,
+      "0.40-0.50": 0.8,
+      "0.50-1.01": 0.27
+    },
+    "weight": {
+      "0.00-0.08": 2.21,
+      "0.08-0.10": 1.81,
+      "0.10-0.12": 1.78,
+      "0.12-0.14": 1.34,
+      "0.14-0.16": 0.97,
+      "0.16-0.18": 1.0,
+      "0.18-0.20": 0.88,
+      "0.20-0.25": 0.71,
+      "0.25-0.30": 0.46,
+      "0.30-0.40": 0.31,
+      "0.40-0.50": 0.13,
+      "0.50-1.01": 0.03
+    }
+  },
+  "members": {
+    "base": [
+      "v17_ft_ns_s101",
+      "v17_ft_ns_s102",
+      "v17_ft_ns_s103",
+      "v17_ft_ns_s104",
+      "v17_ft_v16_r2_student_s11",
+      "v17_ft_v16_r2_student_s7",
+      "v17_ft_v16_r2_teacher_s42"
+    ],
+    "new": [
+      "ns_cnx_s301",
+      "ns_s201",
+      "ns_s202",
+      "ns_s203"
+    ],
+    "hi": [
+      "hi_v17_ft_ns_s103",
+      "hi_v17_ft_ns_s104"
+    ]
+  },
+  "models": {
+    "v17_ft_ns_s101": {
+      "name": "v17_ft_ns_s101",
+      "encoder": "resnet34",
+      "path": "/kaggle/input/datasets/nityaprakashpandey/surfaceguard-v16-models/v17_ft_ns_s101_resnet34_unet_cls.pth",
+      "ok": true,
+      "reused": true,
+      "arch": "unet_scse",
+      "best_strict": 0.7039362888042098
+    },
+    "v17_ft_ns_s102": {
+      "name": "v17_ft_ns_s102",
+      "encoder": "resnet34",
+      "path": "/kaggle/input/datasets/nityaprakashpandey/surfaceguard-v16-models/v17_ft_ns_s102_resnet34_unet_cls.pth",
+      "ok": true,
+      "reused": true,
+      "arch": "unet",
+      "best_strict": 0.7073053159573841
+    },
+    "v17_ft_ns_s103": {
+      "name": "v17_ft_ns_s103",
+      "encoder": "resnet34",
+      "path": "/kaggle/input/datasets/nityaprakashpandey/surfaceguard-v16-models/v17_ft_ns_s103_resnet34_unet_cls.pth",
+      "ok": true,
+      "reused": true,
+      "arch": "unet",
+      "best_strict": 0.70770239307133
+    },
+    "v17_ft_ns_s104": {
+      "name": "v17_ft_ns_s104",
+      "encoder": "resnet34",
+      "path": "/kaggle/input/datasets/nityaprakashpandey/surfaceguard-v16-models/v17_ft_ns_s104_resnet34_unet_cls.pth",
+      "ok": true,
+      "reused": true,
+      "arch": "unet_scse",
+      "best_strict": 0.7113172504346857
+    },
+    "v17_ft_v16_r2_student_s11": {
+      "name": "v17_ft_v16_r2_student_s11",
+      "encoder": "resnet34",
+      "path": "/kaggle/input/datasets/nityaprakashpandey/surfaceguard-v16-models/v17_ft_v16_r2_student_s11_resnet34_unet_cls.pth",
+      "ok": true,
+      "reused": true,
+      "arch": "unet",
+      "best_strict": 0.7068025637851552
+    },
+    "v17_ft_v16_r2_student_s7": {
+      "name": "v17_ft_v16_r2_student_s7",
+      "encoder": "resnet34",
+      "path": "/kaggle/input/datasets/nityaprakashpandey/surfaceguard-v16-models/v17_ft_v16_r2_student_s7_resnet34_unet_cls.pth",
+      "ok": true,
+      "reused": true,
+      "arch": "unet",
+      "best_strict": 0.7057134577207265
+    },
+    "v17_ft_v16_r2_teacher_s42": {
+      "name": "v17_ft_v16_r2_teacher_s42",
+      "encoder": "resnet34",
+      "path": "/kaggle/input/datasets/nityaprakashpandey/surfaceguard-v16-models/v17_ft_v16_r2_teacher_s42_resnet34_unet_cls.pth",
+      "ok": true,
+      "reused": true,
+      "arch": "unet",
+      "best_strict": 0.7046860788904891
+    },
+    "ns_cnx_s301": {
+      "name": "ns_cnx_s301",
+      "ok": true,
+      "encoder": "tu-convnext_tiny",
+      "arch": "unet",
+      "path": "/kaggle/working/v19_ns_cnx_s301_tuconvnext_tiny_unet_cls.pth",
+      "best_strict": 0.7245428953385483,
+      "best_epoch": 24,
+      "epochs_run": 28,
+      "s_per_step": 0.49596327543258667,
+      "pseudo_labelled": 2918,
+      "batch_size": 16,
+      "scale": 2,
+      "win_x": [
+        0,
+        400,
+        800
+      ]
+    },
+    "ns_s201": {
+      "name": "ns_s201",
+      "ok": true,
+      "encoder": "resnet34",
+      "arch": "unet",
+      "path": "/kaggle/working/v19_ns_s201_resnet34_unet_cls.pth",
+      "best_strict": 0.7075379760544466,
+      "best_epoch": 31,
+      "epochs_run": 34,
+      "s_per_step": 0.5405135671297709,
+      "pseudo_labelled": 2918,
+      "batch_size": 24,
+      "scale": 2,
+      "win_x": [
+        0,
+        400,
+        800
+      ]
+    },
+    "ns_s202": {
+      "name": "ns_s202",
+      "ok": true,
+      "encoder": "resnet34",
+      "arch": "unet_scse",
+      "path": "/kaggle/working/v19_ns_s202_resnet34_unet_cls.pth",
+      "best_strict": 0.7114242674074518,
+      "best_epoch": 34,
+      "epochs_run": 34,
+      "s_per_step": 0.7091029405593872,
+      "pseudo_labelled": 2918,
+      "batch_size": 24,
+      "scale": 2,
+      "win_x": [
+        0,
+        400,
+        800
+      ]
+    },
+    "ns_s203": {
+      "name": "ns_s203",
+      "ok": true,
+      "encoder": "resnet34",
+      "arch": "unet",
+      "path": "/kaggle/working/v19_ns_s203_resnet34_unet_cls.pth",
+      "best_strict": 0.7075641874892862,
+      "best_epoch": 34,
+      "epochs_run": 34,
+      "s_per_step": 0.5269163012504577,
+      "pseudo_labelled": 2918,
+      "batch_size": 24,
+      "scale": 2,
+      "win_x": [
+        0,
+        400,
+        800
+      ]
+    },
+    "hi_v17_ft_ns_s103": {
+      "name": "hi_v17_ft_ns_s103",
+      "ok": true,
+      "encoder": "resnet34",
+      "arch": "unet",
+      "path": "/kaggle/working/v19_hi_v17_ft_ns_s103_resnet34_unet_cls.pth",
+      "best_strict": 0.6930675765787826,
+      "best_epoch": 6,
+      "epochs_run": 6,
+      "s_per_step": 0.5362736264864604,
+      "pseudo_labelled": 2918,
+      "batch_size": 16,
+      "scale": 3,
+      "win_x": [
+        0,
+        400,
+        800,
+        1200,
+        1600
+      ]
+    },
+    "hi_v17_ft_ns_s104": {
+      "name": "hi_v17_ft_ns_s104",
+      "ok": true,
+      "encoder": "resnet34",
+      "arch": "unet_scse",
+      "path": "/kaggle/working/v19_hi_v17_ft_ns_s104_resnet34_unet_cls.pth",
+      "best_strict": 0.6992047900817386,
+      "best_epoch": 6,
+      "epochs_run": 6,
+      "s_per_step": 0.720168948173523,
+      "pseudo_labelled": 2918,
+      "batch_size": 16,
+      "scale": 3,
+      "win_x": [
+        0,
+        400,
+        800,
+        1200,
+        1600
+      ]
+    }
+  }
+}
