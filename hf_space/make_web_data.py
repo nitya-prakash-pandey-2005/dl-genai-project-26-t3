@@ -1,4 +1,4 @@
-"""Data files for the web app: src/data/meta.json and src/data/examples.json, public/examples/*.jpg, public/architecture.png."""
+"""Data files for the web app: src/data/meta.json and src/data/examples.json, public/examples/*.jpg."""
 import json
 import os
 import shutil
@@ -38,6 +38,4 @@ for f in sorted(os.listdir(src_ex)):
     examples.append({"id": img_id, "file": f"examples/{img_id}.jpg", "truth": sorted(gt),
                      "truth_rle": gt, "truth_px": dict(zip(["defect_a", "defect_b", "defect_c", "defect_d"], pi["true"]))})
 json.dump(examples, open(os.path.join(WEB, "src", "data", "examples.json"), "w"), indent=1)
-shutil.copy2(os.path.join(REPO, "assets", "architectures", "convnext_unet_architecture.png"),
-             os.path.join(WEB, "public", "architecture.png"))
 print(len(examples), "examples |", [e["truth"] for e in examples])

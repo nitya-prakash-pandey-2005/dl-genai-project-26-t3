@@ -5,6 +5,7 @@ import { swatch } from "../components.jsx";
 import { CLASS_NAMES } from "../engine/pipeline.js";
 import { CLASS_INFO } from "../engine/client.js";
 import meta from "../data/meta.json";
+import ArchitectureDiagram from "../ArchitectureDiagram.jsx";
 
 const ev = meta.evaluation;
 const pc = ev.competition.per_class;
@@ -75,8 +76,9 @@ export default function Model() {
           <p className="small muted" style={{ marginTop: 8 }}>Cyan: leaderboard score per version, from 0.273 (empty masks) to 0.72090. Grey: course cut-off 0.65. Leaderboard top {meta.leaderboard.top}.</p>
         </Card></Fade>
 
-        <Fade className="span-12" delay={0.1}><Card title="Architecture" icon={Network} right={<Hud>31.93 M parameters · 3 skip connections</Hud>}>
-          <div className="arch-wrap"><img src="architecture.png" alt="ConvNeXt-Tiny U-Net architecture diagram" /></div>
+        <Fade className="span-12" delay={0.1}><Card title="Architecture" icon={Network} className="glow" right={<Hud>U-Net · ConvNeXt-Tiny encoder · 3 skips</Hud>}>
+          <ArchitectureDiagram />
+          <p className="tiny muted arch-hint" style={{ marginTop: 8 }}>Swipe the diagram sideways to see all of it.</p>
         </Card></Fade>
         <Fade className="span-12" delay={0.12}><Card title="About" icon={Info}>
           <div className="grid g2">

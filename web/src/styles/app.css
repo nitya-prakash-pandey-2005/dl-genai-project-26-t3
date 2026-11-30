@@ -53,8 +53,33 @@
   .example-strip-list { max-height: 300px; }
 }
 
-.arch-wrap { overflow-x: auto; border-radius: 12px; background: #fff; }
-.arch-wrap img { min-width: 900px; width: 100%; }
+/* architecture diagram (native SVG, themed through tokens) */
+.arch-scroll { overflow-x: auto; border-radius: 16px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); padding: 12px 10px 6px; }
+.arch-svg { display: block; width: 100%; min-width: 880px; height: auto; }
+.arch-svg .node > rect:first-child { fill: var(--surface-raised); stroke-width: 1.4; }
+.arch-svg .node .bar { opacity: 0.9; }
+.arch-svg .node.io > rect:first-child { stroke: var(--violet); } .arch-svg .node.io .bar { fill: var(--violet); }
+.arch-svg .node.enc > rect:first-child { stroke: var(--cyan); } .arch-svg .node.enc .bar { fill: var(--cyan); }
+.arch-svg .node.mid > rect:first-child { stroke: var(--amber); filter: drop-shadow(0 0 12px var(--amber-a)); } .arch-svg .node.mid .bar { fill: var(--amber); }
+.arch-svg .node.dec > rect:first-child { stroke: var(--green); } .arch-svg .node.dec .bar { fill: var(--green); }
+.arch-svg .node.head > rect:first-child { stroke: var(--pink); filter: drop-shadow(0 0 12px var(--pink-a)); } .arch-svg .node.head .bar { fill: var(--pink); }
+.arch-svg .node .t { fill: var(--text); font: 600 12.5px var(--font-display); }
+.arch-svg .node .s { fill: var(--text-2); font: 500 11px var(--font-mono); }
+.arch-svg .node .d { fill: var(--muted); font: 400 10.5px var(--font-ui); }
+.arch-svg .flow { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+.arch-svg .arrow-head { fill: var(--muted); }
+.arch-svg .skip-head { fill: var(--violet-2); }
+.arch-svg .skip { fill: none; stroke: var(--violet-2); stroke-width: 1.4; stroke-dasharray: 6 5; opacity: 0.9; }
+.arch-svg .skip-label { fill: var(--violet-2); font: 500 10px var(--font-mono); letter-spacing: 0.06em; }
+.arch-svg .level { stroke: var(--line); stroke-dasharray: 2 6; }
+.arch-svg .level-label { fill: var(--faint); font: 500 10.5px var(--font-mono); }
+.arch-svg .zone { fill: var(--muted); font: 500 10.5px var(--font-mono); letter-spacing: 0.16em; }
+.arch-notes.grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.arch-note .num { white-space: nowrap; }
+.arch-note { padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.block-flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.arch-hint { display: none; }
+@media (max-width: 900px) { .arch-hint { display: block; } }
 .link { color: var(--cyan); }
 .link:hover { text-decoration: underline; }
 .sidebar-foot { padding: 0 8px; line-height: 1.45; }
