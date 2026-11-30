@@ -1,12 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="SurfaceGuard AI">
+  <title>SurfaceGuard AI</title>
   <defs>
-    <linearGradient id="g" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#ff4d9d"/><stop offset="0.5" stop-color="#a855f7"/><stop offset="1" stop-color="#22d3ee"/>
+    <!-- heat-tint colours of tempered steel: straw, bronze, violet, blue -->
+    <linearGradient id="sg-temper" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#f7d774"/>
+      <stop offset="0.36" stop-color="#e98a3f"/>
+      <stop offset="0.7" stop-color="#9b5de5"/>
+      <stop offset="1" stop-color="#3a86ff"/>
+    </linearGradient>
+    <linearGradient id="sg-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#121b2c"/>
+      <stop offset="1" stop-color="#070b13"/>
+    </linearGradient>
+    <linearGradient id="sg-beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="14" fill="#05060f"/>
-  <path d="M32 8 L52 16 V31 C52 44 43 52 32 56 C21 52 12 44 12 31 V16 Z" fill="none" stroke="url(#g)" stroke-width="4" stroke-linejoin="round"/>
-  <rect x="20" y="27" width="24" height="7" rx="2" fill="none" stroke="#e9ecf8" stroke-width="2.4"/>
-  <rect x="27" y="28.6" width="5" height="3.8" rx="1" fill="#ff4d9d"/>
-  <line x1="16" y1="40" x2="48" y2="40" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" opacity="0.9"/>
+  <rect class="sg-tile" width="128" height="128" rx="28" fill="url(#sg-bg)"/>
+  <rect class="sg-tile" x="0.75" y="0.75" width="126.5" height="126.5" rx="27.25" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1.5"/>
+  <!-- the guard -->
+  <path d="M64 13 C76 19.5 89 23.5 102 25 V58 C102 84 86.5 102.5 64 115 C41.5 102.5 26 84 26 58 V25 C39 23.5 52 19.5 64 13 Z" fill="url(#sg-temper)"/>
+  <!-- a steel strip seen through the guard -->
+  <rect x="35" y="48.5" width="58" height="25" rx="5.5" fill="#09101c"/>
+  <g stroke="#9fb3cf" stroke-opacity="0.22" stroke-width="1" stroke-linecap="round">
+    <line x1="41" y1="52" x2="41" y2="70"/>
+    <line x1="61" y1="53" x2="61" y2="62"/>
+    <line x1="78" y1="55" x2="78" y2="69"/>
+    <line x1="86" y1="52" x2="86" y2="60"/>
+  </g>
+  <!-- already scanned: the defect is found and marked -->
+  <rect x="35" y="48.5" width="34" height="25" rx="5.5" fill="#ffffff" fill-opacity="0.05"/>
+  <path d="M46 55.2 C49.2 52.8 54.6 53.4 57 56.1 C59.4 58.9 58.8 63.8 55.3 65.8 C51.8 67.8 46.8 67 44.8 64.1 C43.1 61.6 43.4 57.6 46 55.2 Z" fill="#ffcf5c"/>
+  <path d="M46 55.2 C49.2 52.8 54.6 53.4 57 56.1 C59.4 58.9 58.8 63.8 55.3 65.8 C51.8 67.8 46.8 67 44.8 64.1 C43.1 61.6 43.4 57.6 46 55.2 Z" fill="none" stroke="#fff4d1" stroke-width="1.2"/>
+  <!-- the scan line -->
+  <rect x="62" y="42" width="15" height="38" fill="url(#sg-beam)"/>
+  <rect x="68" y="42" width="3" height="38" rx="1.5" fill="#ffffff"/>
 </svg>

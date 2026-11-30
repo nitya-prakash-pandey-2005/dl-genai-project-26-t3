@@ -1,6 +1,16 @@
+<p align="center">
+  <a href="https://huggingface.co/spaces/Nitya-Prakash-Pandey/surfaceguard-ai">
+    <img src="assets/brand/banner.jpg" alt="SurfaceGuard AI: pixel-level steel-surface defect segmentation that runs in your browser" width="100%">
+  </a>
+</p>
+
 <h1 align="center">SurfaceGuard AI: Industrial Surface Defect Segmentation</h1>
 
 <p align="center"><i>Nitya Prakash Pandey · Roll No. 24f1001238 · Introduction to DL & GenAI Project (T3-2026)</i></p>
+
+<p align="center">
+  <a href="https://huggingface.co/spaces/Nitya-Prakash-Pandey/surfaceguard-ai"><img src="https://huggingface.co/datasets/huggingface/badges/resolve/main/open-in-hf-spaces-md-dark.svg" alt="Open the live app in Hugging Face Spaces"></a>
+</p>
 
 > Pixel-level segmentation of four industrial surface-defect classes on `128 × 800` grayscale steel strips,
 > under heavy class imbalance, a noisier test set and a test set that contains far more defects than the training set.
@@ -265,6 +275,7 @@ dl-genai-project-26-t3/
 │   ├── milestone-4.pdf                # Milestone 4 report
 │   └── milestone-5.pdf                # Milestone 5 report
 ├── assets/
+│   ├── brand/                         # logo (logo-mark.svg), README banner, social preview, app icon
 │   ├── architectures/                 # diagrams of the three models, the pipeline and the v17 self-training
 │   ├── eda/                           # exploratory-analysis figures
 │   ├── final-notebook/                # every figure of the three-model notebook

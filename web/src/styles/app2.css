@@ -243,3 +243,7 @@
 
 /* page-head badges keep their own width on phones */
 .page-head > .badge { align-self: flex-start; }
+
+/* ---------- brand mark: the SVG brings its own tile ---------- */
+.brand .logo { width: 40px; height: 40px; background: none; border: 0; border-radius: 11px; overflow: hidden; box-shadow: 0 6px 20px rgba(233, 138, 63, 0.22); }
+.brand .logo img { width: 40px; height: 40px; display: block; }

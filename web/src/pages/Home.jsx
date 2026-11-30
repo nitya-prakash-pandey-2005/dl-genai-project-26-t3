@@ -26,6 +26,7 @@ const HERO_IDS = ["BEZ01EMFYN", "I47VQYAGEX", "FIGS33Z2GF", "1MNVTOA0IH"];
 function HeroScanner() {
   const [idx, setIdx] = useState(0);
   const [found, setFound] = useState([]);
+  const [shownId, setShownId] = useState(null);   // the strip actually drawn (the next one may still be loading)
   const stage = useRef(null), base = useRef(null), over = useRef(null);
   const ex = EXAMPLES.find((e) => e.id === HERO_IDS[idx]);
 
@@ -45,6 +46,8 @@ function HeroScanner() {
       base.current.getContext("2d").putImageData(grayImage(d.gray), 0, 0);
       over.current.getContext("2d").putImageData(overlayImage(d.gray, masks, 0.62), 0, 0);
       const el = stage.current;
+      el.style.setProperty("--scan", "0%");
+      setShownId(ex.id);
       setFound([]);
       if (reducedMotion()) { el.style.setProperty("--scan", "100%"); setFound(CLASS_NAMES.filter((_, k) => firstCol[k] !== null)); return; }
       const o = { s: 0 };
@@ -69,7 +72,7 @@ function HeroScanner() {
         <span className="scanner-beam" aria-hidden="true" />
       </div>
       <div className="scanner-read">
-        <span className="small text-2">Holdout strip <span className="mono">{ex.id}</span></span>
+        <span className="small text-2">Holdout strip <span className="mono">{shownId || "…"}</span></span>
         <span className="row wrap" style={{ gap: 6 }}>
           {found.length ? found.map((c) => <span key={c} className="chip sm pop"><i className="dot-sw" style={swatch(c)} />{c}</span>)
             : <span className="tiny muted">scanning…</span>}
