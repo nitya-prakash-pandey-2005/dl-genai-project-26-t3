@@ -240,7 +240,8 @@ and `defect_c` raises false alarms on 15% of clean strips. The best single model
 ```text
 dl-genai-project-26-t3/
 ├── notebooks/
-│   ├── surfaceguard-final.ipynb       # final notebook = the executed Kaggle v19 run (best score 0.72090), fully explained
+│   ├── surfaceguard-final.ipynb       # final notebook = the executed Kaggle v19 run (best score 0.72090), fully explained;
+│   │                                  # §6.1 shows the U-Net trained from scratch (code + parameter count)
 │   ├── surfaceguard-three-models.ipynb     # scratch vs. pretrained ResNet-34 vs. scSE U-Net under identical settings
 │   ├── final-notebook-wandb-logging.ipynb  # logs the three-model notebook's runs to W&B from its training history
 │   ├── milestone-deliverables/
