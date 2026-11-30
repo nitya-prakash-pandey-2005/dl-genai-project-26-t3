@@ -71,6 +71,7 @@ models and cannot separate them, which is why F1/Dice and the competition score 
 <p align="center"><img src="assets/architectures/scratch_unet_architecture.png" width="900" alt="Scratch U-Net architecture"></p>
 <p align="center"><img src="assets/architectures/resnet34_unet_architecture.png" width="900" alt="ResNet-34 U-Net architecture"></p>
 <p align="center"><img src="assets/architectures/scse_unet_architecture.png" width="900" alt="scSE U-Net architecture"></p>
+<p align="center"><img src="assets/architectures/convnext_unet_architecture.png" width="900" alt="ConvNeXt-Tiny U-Net architecture: patchify stem, four ConvNeXt stages, three skip connections, five decoder blocks"></p>
 </details>
 
 ## Results
