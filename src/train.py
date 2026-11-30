@@ -82,6 +82,7 @@ def main():
     ap.add_argument("--encoder", default=CFG["encoder"])
     ap.add_argument("--arch", default="unet", choices=["unet", "unet_scse"], help="unet_scse: scSE decoder attention (v17)")
     ap.add_argument("--epochs", type=int, default=CFG["epochs"])
+    ap.add_argument("--batch-size", type=int, default=CFG["batch_size"], help="16 for ConvNeXt-Tiny on a T4 (v19)")
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--pl-csv", default="", help="pseudo-labels from src/pseudo_label.py (trains a student, v14)")
     ap.add_argument("--init-weights", default="", help="start from these weights instead of ImageNet (round 2, v15/v16)")
@@ -93,7 +94,8 @@ def main():
     ap.add_argument("--wandb-name", default="")
     args = ap.parse_args()
 
-    cfg = dict(CFG, encoder=args.encoder, epochs=args.epochs, lr=args.lr, warmup_epochs=args.warmup_epochs)
+    cfg = dict(CFG, encoder=args.encoder, epochs=args.epochs, lr=args.lr, warmup_epochs=args.warmup_epochs,
+               batch_size=args.batch_size)
     data_dir = find_data_dir(args.data_dir)
     os.makedirs(args.out_dir, exist_ok=True)
     seed_everything(args.seed)

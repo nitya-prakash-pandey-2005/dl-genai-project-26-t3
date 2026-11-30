@@ -1,0 +1,5 @@
+stage,file,ensemble,holdout_strict,fg_dice,empty_acc,strict_at_est_test_prior,leaderboard
+base,submission.csv,base,0.7295,0.6391,0.9405,0.7206,
+base,submission_unweighted.csv,base,0.7409,0.6541,0.9436,0.7411,
+final,submission.csv,new+hi,0.7331,0.6497,0.9277,0.7213,0.7209
+final,submission_unweighted.csv,base+new,0.7448,0.6568,0.9502,0.7476,

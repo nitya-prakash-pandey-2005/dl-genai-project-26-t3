@@ -5,7 +5,8 @@
 > Pixel-level segmentation of four industrial surface-defect classes on `128 × 800` grayscale steel strips,
 > under heavy class imbalance, a noisier test set and a test set that contains far more defects than the training set.
 
-**Best public leaderboard score: `0.71737`** (Kaggle Version 17) · course cutoff `0.65` · leaderboard top `0.78` ·
+**Best leaderboard score: `0.72090`** (Kaggle v19, final leaderboard on all test data; previous best `0.71737`) ·
+course cutoff `0.65` · leaderboard top `0.77545` ·
 W&B project: [24f1001238-t32026](https://forge.coreweave.com/wandb/24f1001238-dl-genai-project/24f1001238-t32026)
 
 ---
@@ -29,10 +30,12 @@ A single stray pixel on a clean mask costs that pair, so deciding *whether* a ma
 
 <p align="center"><img src="assets/architectures/pipeline_overview.png" width="900" alt="Pipeline from train.csv through RLE decoding, EDA, stratified split, data pipeline, training, rule tuning to submission.csv"></p>
 
-The end-to-end, fully explained version of this pipeline is the **final notebook**
-[`notebooks/surfaceguard-final.ipynb`](notebooks/surfaceguard-final.ipynb): problem statement, EDA (8 figures with key
-findings), metric baselines, data pipeline, the three models below trained under identical settings, rule tuning,
-error analysis and the submission. The full write-up is the **final report** [`reports/final-report.pdf`](reports/final-report.pdf).
+The **final notebook** [`notebooks/surfaceguard-final.ipynb`](notebooks/surfaceguard-final.ipynb) is the executed
+Kaggle v19 run that produced the best score (0.72090): problem statement, EDA (8 figures with key findings), metric
+baselines, the model families (including the new ConvNeXt-Tiny U-Net), the full self-training pipeline, W&B logging,
+results and conclusions. The three required models (scratch, pretrained, own choice) are compared under identical
+settings in [`notebooks/surfaceguard-three-models.ipynb`](notebooks/surfaceguard-three-models.ipynb). The full
+write-up is the **final report** [`reports/final-report.pdf`](reports/final-report.pdf).
 
 ## Models
 
@@ -43,9 +46,10 @@ probabilities gate the masks:
 |---|---|---|---|---|
 | Scratch U-Net | 3 conv stages (32 → 64 → 128), 256-channel bottleneck | random | 1.93 M | built from scratch (Kaggle v2, Milestone 2 baseline) |
 | ResNet-34 U-Net | ResNet-34 (3/4/6/3 residual blocks) | ImageNet | 24.43 M | pretrained backbone of every leaderboard version |
-| scSE U-Net | ResNet-34 + scSE attention in every decoder block | ImageNet | 24.55 M | own choice; half of the best (v17) ensemble |
+| scSE U-Net | ResNet-34 + scSE attention in every decoder block | ImageNet | 24.55 M | own choice; half of the v17 ensemble |
+| ConvNeXt-Tiny U-Net | ConvNeXt-Tiny (`timm`: 4×4 patchify stem, 7×7 depthwise convs, LayerNorm, GELU) | ImageNet | 31.93 M | added in v19; best single model of the project (0.7245 holdout) |
 
-**Comparison on the same 2,279-strip holdout** (final notebook, identical settings: native 128 × 800, 10 epochs, AdamW,
+**Comparison on the same 2,279-strip holdout** (three-model notebook, identical settings: native 128 × 800, 10 epochs, AdamW,
 warmup + cosine, AMP, EMA; each model with its own tuned rules and flip TTA). W&B runs: `final-scratch_unet`,
 `final-resnet34_unet`, `final-scse_unet` (group `final-notebook`).
 
@@ -71,7 +75,7 @@ models and cannot separate them, which is why F1/Dice and the competition score 
 
 ## Results
 
-<p align="center"><img src="assets/results/leaderboard_by_version.png" width="860" alt="Public leaderboard score rising from 0.273 (v1) to 0.717 (v17), above the 0.65 cutoff and below the 0.78 leaderboard top"></p>
+<p align="center"><img src="assets/results/leaderboard_by_version.png" width="860" alt="Leaderboard score rising from 0.273 (v1) to 0.717 (v17) and 0.721 (v19), above the 0.65 cutoff and below the 0.775 leaderboard top"></p>
 
 | Kaggle version | Model / change | Public LB | Notebook |
 |---|---|---|---|
@@ -85,7 +89,8 @@ models and cannot separate them, which is why F1/Dice and the competition score 
 | v13 | Ensemble of ResNet-34, ResNet-50 and a second-seed ResNet-34, each trained in its own process | 0.69762 | [v13](notebooks/versions/v13_resnet34-resnet50-ensemble-isolated-training_0.69762.ipynb) |
 | v14 | 2 teachers → pseudo-labels on 1,470 confident test images → 2 students; 4-model ensemble | 0.70442 | [v14](notebooks/versions/v14_teacher-student-pseudolabel-ensemble_0.70442.ipynb) |
 | v16 | Per-class pseudo-labels (uncertain classes ignored by the loss) → round-2 fine-tuning on round-1 ensemble pseudo-labels; all inference in subprocesses with disk-backed caches | 0.70904 | [v16](notebooks/versions/v16_selftraining-ensemble-memory-safe_0.70904.ipynb) |
-| **v17** | **Starts from the v16 models: 4 noisy students (U-Net and scSE U-Net) on precision/NPV-thresholded pseudo-labels → 7 models fine-tuned on refreshed pseudo-labels; hysteresis post-processing, `uint8` data cache, W&B tracking** | **0.71737** | [v17](notebooks/versions/v17_noisy-student-fast-pipeline-wandb_0.71737.ipynb) |
+| v17 | Starts from the v16 models: 4 noisy students (U-Net and scSE U-Net) on precision/NPV-thresholded pseudo-labels → 7 models fine-tuned on refreshed pseudo-labels; hysteresis post-processing, `uint8` data cache, W&B tracking | 0.71737 | [v17](notebooks/versions/v17_noisy-student-fast-pipeline-wandb_0.71737.ipynb) |
+| **v19** | **Final notebook. Starts from the 7 v17 models: round-3 students on their pseudo-labels (a new ConvNeXt-Tiny U-Net + 3 ResNet-34 U-Nets), 3× resolution fine-tunes of the best v17 U-Net and scSE U-Net, test-matched noise, ensemble and rules chosen on a holdout re-weighted by texture similarity to the training strips** | **0.72090** | [v19](notebooks/versions/v19_convnext-round3-similarity-weighted_0.72090.ipynb) |
 
 Versions 3–5 were not scored: v3 was not submitted, v4 was cancelled, and v5 produced a submission-format error
 (empty masks must be written as `" "`, as in `sample_submission.csv`). That bug was fixed in v6.
@@ -95,6 +100,8 @@ Version 15 (the v16 method) was killed after round 1: the notebook process kept 
 (90–99% at the start of round 2) and no submission was written. v16 moves all inference into subprocesses that write
 `uint8` memory-mapped arrays, writes a fallback submission right after round 1, and was verified with a full-size
 memory test before submission (peak notebook RAM 3.1 GB).
+Version 18 (round-3 students and the similarity-weighted holdout without ConvNeXt) was built and tested locally but
+never run on Kaggle; v19 is v18 plus the ConvNeXt student and the presentation sections.
 
 ## Key findings
 
@@ -145,8 +152,33 @@ memory test before submission (peak notebook RAM 3.1 GB).
     the test strips still carry more noise (median noise σ 3.7 vs. 2.5) and weaker 8×8 block edges at the same noise
     level, consistent with additive noise (σ up to ~6) before the final JPEG save. The v8–v17 corruption
     (σ 1.5–7 + JPEG q65–92) has a similar noise level but much stronger compression than the test set.
+18. **A modern encoder beats more self-training.** Trained on exactly the same data and pseudo-labels, the ConvNeXt-Tiny
+    U-Net reached 0.7245 holdout strict, the three round-3 ResNet-34 students 0.7075–0.7114 — no better than the seven
+    v17 models (0.7039–0.7113). It also learns fastest (0.580 after one epoch vs. 0.531–0.550).
+19. **The similarity-weighted holdout predicts the leaderboard.** The ensemble it selected (round-3 students + 3×
+    fine-tunes) was expected at 0.7213 at the estimated test class mix and scored 0.72090; the unweighted holdout, which
+    preferred a different ensemble, has been 0.024–0.030 too optimistic in every version. On the v17 base ensemble,
+    holdout strips with little similarity to the training strips score 0.7209 against 0.7332 for near-copies.
+20. **The test set has far more rare defects.** Estimated test shares: `defect_b` 12.0% of strips (2.4% in the
+    holdout), `defect_d` 33.6% (21.8%), `defect_a` 16.5% (10.7%).
 
-## Best pipeline (v17)
+## Final pipeline (v19)
+
+<p align="center"><img src="assets/v19/results_models.png" width="760" alt="Holdout strict score of every model in the v19 pool: ConvNeXt-Tiny student 0.7245 first, ResNet-34 students and v17 models 0.704-0.711, 3x fine-tunes 0.693-0.699"></p>
+
+| Stage | Choice |
+|---|---|
+| Base | the 7 fine-tuned v17 models (attached as a dataset) → rules, fallback `submission.csv`, per-class pseudo-labels for the test strips (2,918 used) |
+| Round-3 students | ConvNeXt-Tiny U-Net (28 epochs, batch 16) + U-Net / scSE U-Net / U-Net with ResNet-34 (34 epochs, batch 24), from ImageNet weights on training data + pseudo-labels, with test-matched noise (σ 0–6 + JPEG q90) |
+| 3× fine-tunes | the best v17 U-Net and scSE U-Net fine-tuned 6 epochs at 3× resolution (384 × 2400, 384 × 800 crops) |
+| Holdout weighting | every holdout and test strip gets its best band-pass texture correlation with a training strip; holdout strips are re-weighted so this similarity matches the test set (effective size 1,555 of 2,279; [`src/similarity.py`](src/similarity.py)) |
+| Final choice | all 7 combinations of {base, students, 3×} scored on the weighted and the unweighted holdout; `submission.csv` = best on the weighted holdout (`new+hi`: 0.7334, expected 0.7213 at the test mix) |
+| Budget | 8.52 h of Kaggle's 12 h on 2 × T4; notebook RAM below 3 GB; 39 W&B logging calls (run `v19-pipeline`) |
+
+<p align="center"><img src="assets/v19/results_candidates.png" width="760" alt="Candidate ensembles on the similarity-weighted and the unweighted holdout"></p>
+<p align="center"><img src="assets/v19/results_per_class.png" width="860" alt="Per-class foreground Dice, detection rate and false-alarm rate of the final ensemble"></p>
+
+## The v17 self-training pipeline (base of v19)
 
 <p align="center"><img src="assets/architectures/selftraining_v17.png" width="900" alt="v17 self-training: v16 ensemble, test pseudo-labels, four noisy students, refreshed pseudo-labels, seven fine-tuned models, ensemble inference, rules, submission"></p>
 
@@ -165,20 +197,22 @@ memory test before submission (peak notebook RAM 3.1 GB).
 
 ## Where it stands
 
-The public leaderboard has stayed 0.024–0.03 below the holdout estimate at the estimated test class mix
-(v14: 0.7347 expected, 0.70442 public; v16: 0.7357 expected, 0.70904 public; v17: 0.7411 expected, 0.71737 public).
-The weakest classes are still `defect_a` (FG Dice 0.47, 77% of defective strips detected) and `defect_b` (0.47, 70%),
-and `defect_c` raises false alarms on 12% of clean strips. Findings 16 and 17 point to the next version: model and
-rule selection on a holdout re-weighted to the test set's similarity to the training strips, and a training
-corruption fitted to the test noise.
+**Final score 0.72090** (v19) against a leaderboard top of 0.77545. Up to v17 the leaderboard stayed 0.024–0.03 below
+the unweighted holdout estimate (v14: 0.7347 expected, 0.70442; v16: 0.7357, 0.70904; v17: 0.7411, 0.71737). v19
+selected its ensemble on the similarity-weighted holdout, which expected 0.7213 — the leaderboard gave 0.72090, so
+model selection is now honest. The remaining gap is in the rare, thin classes: on the weighted holdout the final
+ensemble reaches foreground Dice 0.46 for `defect_a` (74% of defective strips detected) and 0.41 for `defect_b` (60%),
+and `defect_c` raises false alarms on 15% of clean strips. Next step: a Hugging Face Space that segments an uploaded
+strip with the best model and its rules.
 
 ## Repository structure
 
 ```text
 dl-genai-project-26-t3/
 ├── notebooks/
-│   ├── surfaceguard-final.ipynb       # final, fully explained notebook: EDA, three models, rules, evaluation, submission
-│   ├── final-notebook-wandb-logging.ipynb  # logs the final notebook's three runs to W&B from its training history
+│   ├── surfaceguard-final.ipynb       # final notebook = the executed Kaggle v19 run (best score 0.72090), fully explained
+│   ├── surfaceguard-three-models.ipynb     # scratch vs. pretrained ResNet-34 vs. scSE U-Net under identical settings
+│   ├── final-notebook-wandb-logging.ipynb  # logs the three-model notebook's runs to W&B from its training history
 │   ├── milestone-deliverables/
 │   │   ├── milestone-1.ipynb          # Milestone 1: EDA, metrics, Q1–Q12 with outputs (= Kaggle v6)
 │   │   ├── milestone-2.ipynb          # Milestone 2: RLE mechanics, EDA, Dataset design, baseline U-Net, Q1–Q8
@@ -186,8 +220,9 @@ dl-genai-project-26-t3/
 │   │   ├── milestone-4.ipynb          # Milestone 4: imbalance, sampler, LR schedule, early stopping, AMP, metric governance, OFAT, Q1–Q10
 │   │   └── milestone-5.ipynb          # Milestone 5: thresholds, connected components, TTA, ensembling, inference budget, Q1–Q9
 │   └── versions/                      # every scored Kaggle version, named vN_<change>_<public LB>.ipynb
-├── models/                            # fp16 weights of the three final-notebook models (scratch, ResNet-34, scSE U-Net)
-├── results/                           # per model: submission.csv, tuned rules + holdout metrics; training history
+├── models/                            # fp16 weights of the three-model notebook (scratch, ResNet-34, scSE U-Net)
+├── results/                           # three-model notebook: per model submission.csv, tuned rules + holdout metrics;
+│                                      # v19/: model pool, candidate ensembles, per-class results, similarity weights
 ├── src/
 │   ├── config.py                      # constants and the training configuration
 │   ├── dataset.py                     # RLE, combination split, test-like corruption, dataset, sampler, pseudo-label loading
@@ -197,6 +232,7 @@ dl-genai-project-26-t3/
 │   ├── postprocess.py                 # rule sweeps, label-shift estimation, prior-corrected tuning, PL thresholds
 │   ├── train.py                       # trains one teacher or student, tunes rules, writes a submission
 │   ├── pseudo_label.py                # teacher ensemble -> per-class confident pseudo-labels (CSV)
+│   ├── similarity.py                  # v19: texture similarity to the training strips -> holdout weights
 │   └── inference.py                   # sliding-window TTA, ensemble averaging, submission writer
 ├── reports/
 │   ├── final-report.pdf               # final project report
@@ -208,7 +244,8 @@ dl-genai-project-26-t3/
 ├── assets/
 │   ├── architectures/                 # diagrams of the three models, the pipeline and the v17 self-training
 │   ├── eda/                           # exploratory-analysis figures
-│   ├── final-notebook/                # every figure of the final notebook
+│   ├── final-notebook/                # every figure of the three-model notebook
+│   ├── v19/                           # results figures of the final (v19) notebook
 │   ├── milestone-1/ … milestone-5/    # figures of each milestone report
 │   └── results/                       # leaderboard progress and training curves
 ├── requirements.txt
@@ -232,6 +269,8 @@ Each milestone is developed on its own branch and merged into `main`; milestone 
 **Kaggle (as submitted):** import a notebook from `notebooks/versions/`, attach the competition data, choose
 *GPU T4 x2* with *Internet on* (ImageNet weights), and *Save & Run All* / *Submit*. The v16 notebook needs about 6.2 h;
 v17 needs about 9 h and the output of v16 attached as an input dataset (its trained models are the starting point).
+The final notebook (v19) needs about 8.5 h and the output of v17 attached as an input dataset; the W&B API key is read
+from the Kaggle secret `WANDB_API_KEY`.
 
 **Locally / scripts** (the v16 recipe step by step, then the v17 noisy students; the data folder must contain
 `train.csv`, `sample_submission.csv`, `train/` and `test/`):
@@ -264,6 +303,9 @@ python -m src.pseudo_label --data-dir $D --params outputs/r2_student_a/best_para
        --weights outputs/r2_*/resnet34_unet_cls.pth
 python -m src.train --data-dir $D --out-dir outputs/ns_a --seed 101 --arch unet_scse --epochs 34 \
        --pl-csv outputs/pseudo_labels_r3.csv
+# 7. v19: the ConvNeXt-Tiny student uses the same script with another encoder
+python -m src.train --data-dir $D --out-dir outputs/ns_cnx --seed 301 --encoder tu-convnext_tiny --epochs 28 \
+       --batch-size 16 --pl-csv outputs/pseudo_labels_r3.csv
 # quick smoke test of a single model on a few images
 python -m src.train --data-dir $D --limit 64 --epochs 1
 # any training run can log to Weights & Biases (API key in the WANDB_API_KEY environment variable)
