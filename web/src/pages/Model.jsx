@@ -1,6 +1,6 @@
-import { Trophy, Workflow, SlidersHorizontal, BarChart3, LineChart as LineIcon, Network, Info, ShieldCheck } from "lucide-react";
-import { Card, PageHead, Stat, Hud, Progress, Fade, Badge } from "../ui";
-import { LineChart } from "../ui/charts";
+import { Workflow, SlidersHorizontal, BarChart3, Network, Info, ShieldCheck, Dumbbell } from "lucide-react";
+import { Card, PageHead, Hud, Badge } from "../ui";
+import { Bars, CountUp } from "../kit2.jsx";
 import { swatch } from "../components.jsx";
 import { CLASS_NAMES } from "../engine/pipeline.js";
 import { CLASS_INFO } from "../engine/client.js";
@@ -9,33 +9,40 @@ import ArchitectureDiagram from "../ArchitectureDiagram.jsx";
 
 const ev = meta.evaluation;
 const pc = ev.competition.per_class;
-const REPO = "https://github.com/nitya-prakash-pandey-2005/dl-genai-project-26-t3";
+const STEPS = [
+  ["Normalise", "the grayscale strip with the training statistics (mean 0.344, std 0.186)."],
+  ["Upscale 2×", "to 256 × 1600 and cut three overlapping 256 × 800 windows."],
+  ["Predict", "each window as it is, flipped left–right and flipped upside down; undo the flips and average."],
+  ["Stitch", "the windows and average-pool back to 128 × 800; presence is the maximum over the windows."],
+  ["Decide", "per class: the presence gate, the pixel threshold, then remove regions that are too small or never confident."],
+  ["Encode", "each mask as run-length pairs, 1-based and column by column: the submission format."],
+];
 
 export default function Model() {
-  const journey = meta.journey.map(([v, s]) => ({ v, lb: s, cutoff: meta.leaderboard.cutoff }));
   return (
     <div>
-      <PageHead kicker="Model card" title="ConvNeXt-Tiny U-Net"
-        sub="The best single model of the SurfaceGuard project: a U-Net with an ImageNet-pretrained ConvNeXt-Tiny encoder and a presence head, trained on the training strips plus pseudo-labelled test strips (third self-training round)." />
-      <div className="grid g4 keep-2" style={{ marginBottom: 16 }}>
-        <Card className="tight"><Stat value={meta.leaderboard.final.toFixed(5)} label="Final Kaggle leaderboard (its ensemble)" tone="green" /></Card>
-        <Card className="tight"><Stat value={ev.competition.official.toFixed(4)} label={`Official score, ${ev.n_strips} holdout strips`} /></Card>
-        <Card className="tight"><Stat value={ev.competition.strict.toFixed(4)} label="Strict score, same strips" /></Card>
-        <Card className="tight"><Stat value={meta.model.params_m} unit="M" label="Parameters" /></Card>
+      <PageHead kicker="Learn" title="ConvNeXt-Tiny U-Net"
+        sub="The best single model of the project: a U-Net whose encoder is an ImageNet-pretrained ConvNeXt-Tiny, plus a presence head, trained on the training strips and 2,918 pseudo-labelled test strips." />
+      <div className="kpi-strip">
+        <div><b className="num grad-text"><CountUp value={0.7209} decimals={4} /></b><span>final leaderboard, its 6-model ensemble</span></div>
+        <div><b className="num"><CountUp value={ev.competition.official} decimals={4} /></b><span>official score of this model, {ev.n_strips} holdout strips</span></div>
+        <div><b className="num"><CountUp value={ev.competition.strict} decimals={4} /></b><span>strict score, same strips</span></div>
+        <div><b className="num"><CountUp value={meta.model.params_m} decimals={2} /> M</b><span>parameters, 64 MB on disk</span></div>
       </div>
+
       <div className="grid g-12">
-        <Fade className="span-7"><Card title="How a strip is processed" icon={Workflow} style={{ height: "100%" }}>
-          <ol className="steps">
-            <li><b>Normalise</b> the grayscale strip with the training statistics (mean 0.344, std 0.186).</li>
-            <li><b>Upscale 2×</b> to 256 × 1600 and cut three overlapping 256 × 800 windows.</li>
-            <li><b>Predict</b> each window as is, flipped horizontally and flipped vertically; undo the flips and average (test-time augmentation).</li>
-            <li><b>Stitch</b> the windows, average-pool back to 128 × 800; presence = maximum over windows.</li>
-            <li><b>Decide</b> per class: the presence probability gates the class, pixels above the class threshold are kept, and regions that are too small or never confident enough are removed.</li>
-            <li><b>Encode</b> each mask as run-length pairs (1-based, column by column), the competition's submission format.</li>
+        <Card className="span-12 glow" title="Architecture" icon={Network} right={<Hud>U-Net with a ConvNeXt-Tiny encoder</Hud>}>
+          <ArchitectureDiagram />
+          <p className="tiny muted arch-hint" style={{ marginTop: 8 }}>Swipe the diagram sideways to see all of it.</p>
+        </Card>
+
+        <Card className="span-7" title="How a strip is processed" icon={Workflow}>
+          <ol className="steps-rich">
+            {STEPS.map(([h, t]) => <li key={h}><b>{h}</b> {t}</li>)}
           </ol>
-          <div className="callout small" style={{ marginTop: 12 }}><ShieldCheck size={17} color="var(--green)" /><span>The model runs in your browser with ONNX Runtime Web (WebGPU or WebAssembly). Uploaded images are never sent anywhere.</span></div>
-        </Card></Fade>
-        <Fade className="span-5" delay={0.04}><Card title="Decision rules" icon={SlidersHorizontal} right={<Hud>tuned in v19</Hud>} style={{ height: "100%" }}>
+          <div className="callout small" style={{ marginTop: 12 }}><ShieldCheck size={17} color="var(--green)" /><span>All of this runs in your browser with ONNX Runtime Web, on WebGPU or WebAssembly. Uploaded images never leave your device.</span></div>
+        </Card>
+        <Card className="span-5" title="Decision rules" icon={SlidersHorizontal} right={<a className="small link" href="#/playground">Try them</a>}>
           <div className="table-wrap">
             <table className="table">
               <thead><tr><th>Class</th><th>Gate</th><th>Pixel</th><th>Peak</th><th>Min px</th></tr></thead>
@@ -52,46 +59,46 @@ export default function Model() {
               </tbody>
             </table>
           </div>
-          <p className="small muted" style={{ marginTop: 10 }}>Tuned on the similarity-weighted holdout at the estimated test class mix (defect_b ≈ {Math.round(meta.estimated_test_prior.defect_b * 100)}% of test strips vs. 2.4% in training).</p>
-        </Card></Fade>
+          <p className="small text-2" style={{ marginTop: 10 }}>Tuned on the similarity-weighted holdout at the estimated test class mix, where defect_b is in about {Math.round(meta.estimated_test_prior.defect_b * 100)}% of strips (2.4% in training).</p>
+        </Card>
 
-        <Fade className="span-7" delay={0.06}><Card title={`Per-class quality on ${ev.n_strips} holdout strips`} icon={BarChart3} right={<Badge tone="violet">never used in training</Badge>}>
-          <div className="stack">
+        <Card className="span-7" title={`Quality per class on ${ev.n_strips} unseen strips`} icon={BarChart3} right={<Badge tone="violet">holdout split</Badge>}>
+          <div className="quality-grid">
+            <div>
+              <b className="small">Dice on defective strips</b>
+              <Bars max={1} labelWidth={84} rows={CLASS_NAMES.map((c) => ({ label: c, value: pc[c].fg_dice, display: pc[c].fg_dice.toFixed(2), color: swatch(c).background }))} />
+            </div>
+            <div>
+              <b className="small">Defective strips found</b>
+              <Bars max={1} labelWidth={84} rows={CLASS_NAMES.map((c) => ({ label: c, value: pc[c].detected, display: `${(pc[c].detected * 100).toFixed(0)}%`, color: "var(--green)" }))} />
+            </div>
+            <div>
+              <b className="small">False alarms on clean strips</b>
+              <Bars max={0.2} labelWidth={84} rows={CLASS_NAMES.map((c) => ({ label: c, value: pc[c].false_alarm, display: `${(pc[c].false_alarm * 100).toFixed(1)}%`, color: "var(--rose)" }))} />
+            </div>
+          </div>
+          <p className="small text-2" style={{ marginTop: 10 }}>{CLASS_NAMES.map((c) => `${c}: ${pc[c].positives} defective strips`).join(", ")}. With the plain 0.5 rules the strict score drops from {ev.competition.strict.toFixed(4)} to {ev.plain.strict.toFixed(4)}.</p>
+        </Card>
+        <Card className="span-5" title="How it was trained" icon={Dumbbell}>
+          <div className="spec-list small">
+            <div><span>Loss</span><b>weighted BCE + Dice on defective pairs + presence BCE</b></div>
+            <div><span>Optimiser</span><b>AdamW, lr 3 × 10⁻⁴, 1-epoch warmup + cosine</b></div>
+            <div><span>Data</span><b>9,114 training strips + 2,918 pseudo-labelled test strips</b></div>
+            <div><span>Input</span><b>2× upscaled 256 × 800 crops, flips, test-matched noise</b></div>
+            <div><span>Epochs</span><b>best of {meta.model.epochs} at epoch {meta.model.best_epoch}, batch 16, EMA weights</b></div>
+            <div><span>Hardware</span><b>Kaggle, Tesla T4, mixed precision</b></div>
+          </div>
+        </Card>
+
+        <Card className="span-12" title="What the defect types look like" icon={Info}>
+          <div className="grid g4 keep-2">
             {CLASS_NAMES.map((c) => (
-              <div key={c} className="quality-row">
-                <span className="row" style={{ gap: 8 }}><i className="dot-sw lg" style={swatch(c)} /><span><b>{c}</b><div className="tiny muted">{CLASS_INFO[c]} · {pc[c].positives} defective strips</div></span></span>
-                <div className="quality-bars">
-                  <div><span className="tiny muted">Dice {pc[c].fg_dice.toFixed(2)}</span><Progress value={pc[c].fg_dice * 100} /></div>
-                  <div><span className="tiny muted">Found {(pc[c].detected * 100).toFixed(0)}%</span><Progress value={pc[c].detected * 100} color="var(--green)" /></div>
-                  <div><span className="tiny muted">False alarms {(pc[c].false_alarm * 100).toFixed(1)}%</span><Progress value={pc[c].false_alarm * 100} color="var(--rose)" /></div>
-                </div>
+              <div key={c} className="class-chip-card" style={{ "--tone": swatch(c).background }}>
+                <i className="dot-sw lg" style={swatch(c)} /><b>{c}</b><span className="small text-2">{CLASS_INFO[c]}</span>
               </div>
             ))}
-            <p className="small muted">Dice is measured on defective strips; false alarms are the share of clean strips where the class was predicted. Competition rules: strict {ev.competition.strict.toFixed(4)}, foreground Dice {ev.competition.fg_dice.toFixed(3)}, empty accuracy {ev.competition.empty_acc.toFixed(3)}; plain 0.5 rules: strict {ev.plain.strict.toFixed(4)}.</p>
           </div>
-        </Card></Fade>
-        <Fade className="span-5" delay={0.08}><Card title="Leaderboard journey" icon={LineIcon} right={<Hud>v1 → v19</Hud>} style={{ height: "100%" }}>
-          <LineChart data={journey} xKey="v" fmtX={(v) => v} fmtY={(v) => v.toFixed(2)} height={210} yMin={0.2} yMax={0.8}
-            lines={[{ key: "lb", label: "Leaderboard", color: "#22d3ee", fill: true, glow: true }, { key: "cutoff", label: "Course cut-off", color: "#7d86a8" }]} />
-          <p className="small muted" style={{ marginTop: 8 }}>Cyan: leaderboard score per version, from 0.273 (empty masks) to 0.72090. Grey: course cut-off 0.65. Leaderboard top {meta.leaderboard.top}.</p>
-        </Card></Fade>
-
-        <Fade className="span-12" delay={0.1}><Card title="Architecture" icon={Network} className="glow" right={<Hud>U-Net · ConvNeXt-Tiny encoder · 3 skips</Hud>}>
-          <ArchitectureDiagram />
-          <p className="tiny muted arch-hint" style={{ marginTop: 8 }}>Swipe the diagram sideways to see all of it.</p>
-        </Card></Fade>
-        <Fade className="span-12" delay={0.12}><Card title="About" icon={Info}>
-          <div className="grid g2">
-            <div className="stack-sm small text-2">
-              <p><b>Task.</b> Semantic segmentation of four steel-surface defect types in 128 × 800 grayscale line-scan strips. Score per (image, class) pair: 0.7 × foreground Dice + 0.2 × false-positive score + 0.1 × empty accuracy.</p>
-              <p><b>Training.</b> AdamW (lr 3 × 10⁻⁴), 1-epoch warmup + cosine, positive-weighted BCE + Dice on defective pairs + presence BCE, flips and test-matched noise, 2× resolution crops, EMA weights. Best of {meta.model.epochs} epochs at epoch {meta.model.best_epoch}.</p>
-            </div>
-            <div className="stack-sm small text-2">
-              <p><b>Limits.</b> Trained only on 128 × 800 strips from one camera; other images are resized and the result is not meaningful. The thin, rare classes (defect_a, defect_b) are the hardest.</p>
-              <p><b>Project.</b> Introduction to Deep Learning &amp; GenAI (T3-2026) · Nitya Prakash Pandey (24f1001238) · <a className="link" href={REPO} target="_blank" rel="noreferrer">code, notebooks and report on GitHub</a>.</p>
-            </div>
-          </div>
-        </Card></Fade>
+        </Card>
       </div>
     </div>
   );

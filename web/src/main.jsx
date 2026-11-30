@@ -8,6 +8,7 @@ import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/layout.css";
 import "./styles/app.css";
+import "./styles/app2.css";
 import { applySavedTheme } from "./lib/theme";
 import App from "./App";
 

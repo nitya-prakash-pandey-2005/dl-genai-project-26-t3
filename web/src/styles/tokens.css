@@ -88,3 +88,21 @@
   --glow-pink: 0 0 24px rgba(52, 211, 153, 0.35);
   --glow-1: rgba(52, 211, 153, 0.15); --glow-2: rgba(34, 211, 238, 0.10); --glow-3: rgba(132, 204, 22, 0.12);
 }
+
+/* ---------- SurfaceGuard: "temper" — steel surfaces + the heat-tint colours of tempered steel ---------- */
+[data-theme="temper"] {
+  --bg: #06090f; --bg-2: #0a0f18; --surface: rgba(160, 182, 214, 0.04); --surface-2: rgba(160, 182, 214, 0.075);
+  --surface-solid: #0c1320; --surface-raised: #111a2b;
+  --line: rgba(170, 192, 224, 0.09); --line-2: rgba(170, 192, 224, 0.17);
+  --text: #e8edf6; --text-2: #b0bccf; --muted: #7d8aa3; --faint: #4c5870;
+  --pink: #f08a4b; --pink-2: #f6b27e; --violet: #9b5de5; --violet-2: #b794f6; --cyan: #4ea8ff; --blue: #3a86ff;
+  --amber: #f2c94c;
+  --pink-a: rgba(240, 138, 75, 0.14); --violet-a: rgba(155, 93, 229, 0.16); --cyan-a: rgba(78, 168, 255, 0.13);
+  --amber-a: rgba(242, 201, 76, 0.14);
+  --grad: linear-gradient(120deg, #f2c94c 0%, #e07b39 30%, #9b5de5 66%, #3a86ff 100%);
+  --grad-soft: linear-gradient(120deg, rgba(242, 201, 76, 0.15), rgba(224, 123, 57, 0.13) 30%, rgba(155, 93, 229, 0.13) 66%, rgba(58, 134, 255, 0.12));
+  --grad-btn: linear-gradient(120deg, #cf6d2a 0%, #8e4fd8 55%, #2f6fe4 100%);
+  --glow-pink: 0 0 24px rgba(224, 123, 57, 0.35);
+  --glow-1: rgba(224, 123, 57, 0.12); --glow-2: rgba(58, 134, 255, 0.12); --glow-3: rgba(155, 93, 229, 0.12);
+  --grid-line: rgba(170, 192, 224, 0.03);
+}

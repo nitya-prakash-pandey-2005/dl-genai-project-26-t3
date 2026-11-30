@@ -5,14 +5,17 @@ Live: **https://huggingface.co/spaces/Nitya-Prakash-Pandey/surfaceguard-ai**
 
 A static web app that runs the v19 **ConvNeXt-Tiny U-Net** in the browser with ONNX Runtime Web: WebGPU when
 available, multi-threaded WebAssembly otherwise (with automatic fallback if the GPU fails). Images never leave the
-visitor's device. Pages: analyse one strip, batch → `submission.csv`, ten holdout examples with ground truth, model card.
+visitor's device. Ten sections: Home, Analyse a strip, Rule playground, Batch → `submission.csv`, Gallery (ten
+holdout strips with ground truth), Dataset insights, Experiments, Model card, How scoring works and About. The
+"temper" theme (steel heat-tint colours) is the default; animations use anime.js and respect reduced motion.
 
 | File | Role |
 |---|---|
 | `src/engine/pipeline.js` | the competition pipeline in JavaScript (2× upscaling, 3 windows × 3 flips, stitching, rules, components, RLE), a line-by-line port of `hf_space/inference.py` |
 | `src/engine/worker.js` | web worker: downloads and caches the ONNX model, picks WebGPU or WASM, runs the pipeline |
 | `src/engine/client.js` | worker client (status store, watchdog and CPU fallback), image decoding, overlays, CSV |
-| `src/pages/*.jsx` | Analyse, Batch, Examples, Model card (UI kit: `src/ui`, `src/shell`, `src/styles`) |
+| `src/pages/*.jsx` | the ten sections (UI kit: `src/ui`, `src/shell`, `src/styles`; extra components in `src/kit2.jsx`, animations in `src/lib/anim.js`) |
+| `src/data/project.json` | dataset facts, version history and model pool for the Insights/Experiments pages, made by `hf_space/make_project_data.py` |
 | `test/pipeline.test.mjs` | Node test: JS pipeline + ONNX Runtime against the Python reference |
 | `deploy_space.py` | uploads `dist/` with `space/README.md` as a static Space |
 

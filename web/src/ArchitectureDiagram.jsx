@@ -1,5 +1,7 @@
-// Native, theme-aware diagram of the ConvNeXt-Tiny U-Net (replaces the static PNG).
+// Native, theme-aware diagram of the ConvNeXt-Tiny U-Net; blocks fade in, then the data flow and skips draw themselves.
+import { useEffect, useRef } from "react";
 import { Hud } from "./ui";
+import { drawDiagram } from "./lib/anim";
 
 const W = 132, BH = 68;
 const L = [22, 116, 210, 304, 398];              // y of each resolution level (1/1 ... 1/32)
@@ -52,10 +54,22 @@ function Node({ id }) {
 
 export default function ArchitectureDiagram() {
   const levels = [["1/1", L[0]], ["1/4", L[1]], ["1/8", L[2]], ["1/16", L[3]], ["1/32", L[4]]];
+  const svgRef = useRef(null);
+  useEffect(() => {
+    // play once when the diagram scrolls into view
+    const el = svgRef.current;
+    if (!el) return undefined;
+    let tl = null;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { tl = drawDiagram(el); io.disconnect(); }
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => { io.disconnect(); tl?.revert?.(); };
+  }, []);
   return (
     <div className="stack">
       <div className="arch-scroll">
-        <svg className="arch-svg" viewBox="0 0 1250 482" role="img" aria-label="ConvNeXt-Tiny U-Net architecture: encoder stages down to a 768-channel bottleneck, three skip connections, five decoder blocks up to full resolution, a mask head and a presence head">
+        <svg ref={svgRef} className="arch-svg" viewBox="0 0 1250 482" role="img" aria-label="ConvNeXt-Tiny U-Net architecture: encoder stages down to a 768-channel bottleneck, three skip connections, five decoder blocks up to full resolution, a mask head and a presence head">
           <defs>
             <marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" className="arrow-head" /></marker>
             <marker id="arch-arrow-skip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" className="arrow-head skip-head" /></marker>

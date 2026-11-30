@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import { Layers, SlidersHorizontal, Download, ListChecks, Square } from "lucide-react";
 import { Card, Seg, PageHead, Stat, Badge, Progress, Hud, toast } from "../ui";
 import { DropZone, StripCanvas, ModelBanner, swatch } from "../components.jsx";
+import { Bars, CountUp } from "../kit2.jsx";
+import { CLASS_NAMES } from "../engine/pipeline.js";
 import { analyse, decodeToGray, overlayImage, useModel, toCsv, downloadText } from "../engine/client.js";
 import { PLAIN_RULES } from "../engine/pipeline.js";
 import meta from "../data/meta.json";
@@ -17,6 +19,7 @@ export default function Batch() {
   const [results, setResults] = useState([]);
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(0);
+  const [filter, setFilter] = useState("all");
   const stop = useRef(false);
 
   const add = (f) => {
@@ -50,10 +53,13 @@ export default function Batch() {
   const defective = ok.filter((r) => r.rows.some((x) => x.present));
   const csv = useMemo(() => toCsv(ok.flatMap((r) => r.rows.map((x) => ({ image_id: r.id, defect_type: x.defect, mask_rle: x.rle })))), [results]); // eslint-disable-line react-hooks/exhaustive-deps
   const avg = ok.length ? ok.reduce((s, r) => s + r.ms, 0) / ok.length / 1000 : 0;
+  const perClass = CLASS_NAMES.map((c) => ok.filter((r) => r.rows.find((x) => x.defect === c)?.present).length);
+  const shown = results.filter((r) => filter === "all" || r.error
+    || (filter === "defect" ? r.rows.some((x) => x.present) : !r.rows.some((x) => x.present)));
 
   return (
     <div>
-      <PageHead kicker="Batch" title="Many strips → submission.csv"
+      <PageHead kicker="Inspect" title="Many strips → submission.csv"
         sub="Segment a folder of strips in one go. File names become the image ids of a submission.csv in the competition format (four rows per strip, empty mask written as a space)." />
       <ModelBanner />
       <div className="grid g-12">
@@ -94,9 +100,9 @@ export default function Batch() {
 
         <div className="span-7 stack">
           <div className="grid g4 keep-2">
-            <Card className="tight"><Stat value={ok.length} label="Strips done" /></Card>
-            <Card className="tight"><Stat value={defective.length} label="With defects" tone={defective.length ? "rose" : undefined} /></Card>
-            <Card className="tight"><Stat value={ok.length - defective.length} label="Clean" tone="green" /></Card>
+            <Card className="tight"><Stat value={<CountUp value={ok.length} />} label="Strips done" /></Card>
+            <Card className="tight"><Stat value={<CountUp value={defective.length} />} label="With defects" tone={defective.length ? "rose" : undefined} /></Card>
+            <Card className="tight"><Stat value={<CountUp value={ok.length - defective.length} />} label="Clean" tone="green" /></Card>
             <Card className="tight"><Stat value={avg ? avg.toFixed(1) : "–"} unit={avg ? "s" : ""} label="Per strip" /></Card>
           </div>
           <Card title="submission.csv" icon={Download} right={<Hud>{ok.length * 4} rows</Hud>}>
@@ -105,10 +111,20 @@ export default function Batch() {
               <button className="btn primary sm" disabled={!ok.length || running} onClick={() => downloadText("submission.csv", csv)}><Download size={15} />Download</button>
             </div>
           </Card>
-          <Card title="Results" icon={ListChecks} right={results.length > 40 ? <Hud>overlays for the first 40</Hud> : null}>
-            {results.length ? (
+          {ok.length > 0 && !running && (
+            <Card title="Defects found in this batch" icon={Layers} right={<Hud>strips with each type</Hud>}>
+              <Bars max={Math.max(1, ok.length)} rows={CLASS_NAMES.map((c, k) => ({
+                label: c, value: perClass[k], display: `${perClass[k]} of ${ok.length}`, color: swatch(c).background, swatch: swatch(c).background,
+              }))} />
+            </Card>
+          )}
+          <Card title="Results" icon={ListChecks} right={results.length ? (
+            <Seg options={[{ value: "all", label: "All" }, { value: "defect", label: "With defects" }, { value: "clean", label: "Clean" }]} value={filter} onChange={setFilter} />
+          ) : null}>
+            {results.length > 40 && <div className="tiny muted" style={{ marginBottom: 8 }}>Overlays are shown for the first 40 strips; the CSV contains all of them.</div>}
+            {shown.length ? (
               <div className="list">
-                {results.map((r) => (
+                {shown.map((r) => (
                   <div key={r.id} className="li batch-row">
                     <div className="stack-sm grow">
                       <div className="row between">
@@ -124,7 +140,7 @@ export default function Batch() {
                   </div>
                 ))}
               </div>
-            ) : <div className="empty">Results appear here strip by strip.</div>}
+            ) : <div className="empty">{results.length ? "No strips match this filter." : "Add strips and press Segment. Results appear here strip by strip."}</div>}
           </Card>
         </div>
       </div>

@@ -32,8 +32,11 @@ A single stray pixel on a clean mask costs that pair, so deciding *whether* a ma
 — upload a strip (or click one of ten holdout examples) and the best single model, the v19 **ConvNeXt-Tiny U-Net**,
 segments it with the competition's full pipeline: 2× upscaling, 3 windows × 3 flips, per-class rules, run-length
 encoding. It runs **in the browser** with ONNX Runtime Web (WebGPU, or multi-threaded WebAssembly with automatic
-fallback), so images never leave the device. Pages: analyse one strip (overlay, per-class results, probability maps,
-RLE/CSV), batch → `submission.csv`, examples with ground truth, model card. On 600 holdout strips the deployed model
+fallback), so images never leave the device. Ten sections: Home (live scanner), Analyse a strip (before/after
+slider, per-class results, probability maps, RLE/CSV), Rule playground (move the per-class thresholds and watch the
+masks and the score against ground truth change), Batch → `submission.csv`, Gallery (ten holdout strips, model vs.
+ground truth), Dataset insights, Experiments (v1 → v19), Model card (animated architecture), How scoring works
+(interactive metric) and About. On 600 holdout strips the deployed model
 and rules score **0.7576** official / 0.7453 strict. Source: [`web/`](web/) (app) and [`hf_space/`](hf_space/)
 (Python reference pipeline, ONNX export, holdout evaluation).
 

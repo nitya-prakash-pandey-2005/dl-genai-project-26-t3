@@ -28,7 +28,7 @@
 .example-btn { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); text-align: left; min-width: 0; transition: border-color .15s, background .15s; }
 .example-btn:hover { border-color: var(--line-2); background: var(--surface-2); }
 .example-btn.on { border-color: rgba(34, 211, 238, 0.6); background: var(--cyan-a); }
-.example-btn img { width: 100%; aspect-ratio: 800 / 128; object-fit: cover; border-radius: 7px; image-rendering: pixelated; }
+.example-btn img { width: 100%; height: auto; aspect-ratio: 800 / 128; object-fit: cover; border-radius: 7px; image-rendering: pixelated; }
 
 .class-row { align-items: flex-start; }
 .class-row .dot-sw { margin-top: 5px; }

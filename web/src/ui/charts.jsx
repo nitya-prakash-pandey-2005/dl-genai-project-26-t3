@@ -73,17 +73,30 @@ export function LineChart({ data, lines, height = 190, yMin, yMax, band, xKey = 
           {lines.map((l) => (
             <linearGradient key={l.key} id={`a${id}${l.key}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={l.color} stopOpacity="0.35" /><stop offset="1" stopColor={l.color} stopOpacity="0" /></linearGradient>
           ))}
+          {/* Reveal with a clip rectangle: pathLength + non-scaling-stroke draws only part of a stretched line. */}
+          <clipPath id={`c${id}`}>
+            <motion.rect x="0" y="0" height={H} initial={{ width: 0 }} animate={{ width: W }} transition={{ duration: 1.1, ease: "easeOut" }} />
+          </clipPath>
         </defs>
         {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={P.t + f * (H - P.t - P.b)} y2={P.t + f * (H - P.t - P.b)} stroke="rgba(255,255,255,0.05)" vectorEffect="non-scaling-stroke" />)}
         {band && <rect x="0" width={W} y={y(band.to)} height={Math.max(0, y(band.from) - y(band.to))} fill={band.color || "rgba(52,211,153,0.08)"} />}
-        {paths.map((p) => p.area && <path key={`a${p.key}`} d={p.area} fill={`url(#a${id}${p.key})`} />)}
-        {paths.map((p) => <motion.path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={p.width || 2.2} strokeDasharray={p.dashed ? "5 5" : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: "easeOut" }} style={{ filter: p.glow ? `drop-shadow(0 0 6px ${p.color})` : undefined }} />)}
+        <g clipPath={`url(#c${id})`}>
+          {paths.map((p) => p.area && <path key={`a${p.key}`} d={p.area} fill={`url(#a${id}${p.key})`} />)}
+          {paths.map((p) => <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={p.width || 2.2} strokeDasharray={p.dashed ? "5 5" : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"
+            style={{ filter: p.glow ? `drop-shadow(0 0 6px ${p.color})` : undefined }} />)}
+        </g>
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="rgba(255,255,255,0.25)" vectorEffect="non-scaling-stroke" strokeDasharray="3 3" />}
       </svg>
       {band?.label && <div className="pill-src" style={{ position: "absolute", right: 6, top: y(band.to) / H * height - 2 }}>{band.label}</div>}
-      <div className="row between" style={{ marginTop: 6 }}>
-        {data.filter((_, i) => i % Math.ceil(data.length / 6) === 0 || i === data.length - 1).map((d) => <span key={d[xKey]} className="pill-src">{fmtX(d[xKey])}</span>)}
+      <div style={{ position: "relative", height: 16, marginTop: 6 }}>
+        {data.map((d, i) => ({ d, i })).filter(({ i }) => {
+          const step = Math.ceil(data.length / 6), last = data.length - 1;
+          return i === last || (i % step === 0 && last - i >= step);
+        }).map(({ d, i }) => {
+          const pct = (x(i) / W) * 100;
+          const shift = i === 0 ? "0" : i === data.length - 1 ? "-100%" : "-50%";
+          return <span key={d[xKey]} className="pill-src" style={{ position: "absolute", left: `${pct}%`, transform: `translateX(${shift})`, whiteSpace: "nowrap" }}>{fmtX(d[xKey])}</span>;
+        })}
       </div>
       {hover !== null && (
         <div className="card tight" style={{ position: "absolute", top: 6, left: `${Math.min(72, (hover / Math.max(1, data.length - 1)) * 100)}%`, pointerEvents: "none", fontSize: 12, zIndex: 2, background: "rgba(13,16,36,0.95)" }}>
