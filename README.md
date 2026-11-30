@@ -26,6 +26,17 @@ Score = 0.70 × Foreground Dice (pairs with a defect)
 
 A single stray pixel on a clean mask costs that pair, so deciding *whether* a mask is empty matters as much as its shape.
 
+## Live demo
+
+**[huggingface.co/spaces/Nitya-Prakash-Pandey/surfaceguard-ai](https://huggingface.co/spaces/Nitya-Prakash-Pandey/surfaceguard-ai)**
+— upload a strip (or click one of ten holdout examples) and the best single model, the v19 **ConvNeXt-Tiny U-Net**,
+segments it with the competition's full pipeline: 2× upscaling, 3 windows × 3 flips, per-class rules, run-length
+encoding. It runs **in the browser** with ONNX Runtime Web (WebGPU, or multi-threaded WebAssembly with automatic
+fallback), so images never leave the device. Pages: analyse one strip (overlay, per-class results, probability maps,
+RLE/CSV), batch → `submission.csv`, examples with ground truth, model card. On 600 holdout strips the deployed model
+and rules score **0.7576** official / 0.7453 strict. Source: [`web/`](web/) (app) and [`hf_space/`](hf_space/)
+(Python reference pipeline, ONNX export, holdout evaluation).
+
 ## Approach at a glance
 
 <p align="center"><img src="assets/architectures/pipeline_overview.png" width="900" alt="Pipeline from train.csv through RLE decoding, EDA, stratified split, data pipeline, training, rule tuning to submission.csv"></p>
@@ -208,8 +219,8 @@ the unweighted holdout estimate (v14: 0.7347 expected, 0.70442; v16: 0.7357, 0.7
 selected its ensemble on the similarity-weighted holdout, which expected 0.7213 — the leaderboard gave 0.72090, so
 model selection is now honest. The remaining gap is in the rare, thin classes: on the weighted holdout the final
 ensemble reaches foreground Dice 0.46 for `defect_a` (74% of defective strips detected) and 0.41 for `defect_b` (60%),
-and `defect_c` raises false alarms on 15% of clean strips. Next step: a Hugging Face Space that segments an uploaded
-strip with the best model and its rules.
+and `defect_c` raises false alarms on 15% of clean strips. The best single model and its rules are deployed as the
+[SurfaceGuard AI Space](https://huggingface.co/spaces/Nitya-Prakash-Pandey/surfaceguard-ai).
 
 ## Repository structure
 
@@ -226,6 +237,8 @@ dl-genai-project-26-t3/
 │   │   ├── milestone-4.ipynb          # Milestone 4: imbalance, sampler, LR schedule, early stopping, AMP, metric governance, OFAT, Q1–Q10
 │   │   └── milestone-5.ipynb          # Milestone 5: thresholds, connected components, TTA, ensembling, inference budget, Q1–Q9
 │   └── versions/                      # every scored Kaggle version, named vN_<change>_<public LB>.ipynb
+├── web/                               # the deployed Hugging Face Space: in-browser app (React + ONNX Runtime Web)
+├── hf_space/                          # Python reference pipeline, ONNX export, holdout evaluation, Gradio version
 ├── models/                            # fp16 weights: the three-model notebook (scratch, ResNet-34, scSE U-Net) and the
 │                                      # v19 ConvNeXt-Tiny U-Net; v19_best_params.json = v19 rules + model list
 ├── results/                           # three-model notebook: per model submission.csv, tuned rules + holdout metrics;

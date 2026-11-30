@@ -18,3 +18,17 @@ notebooks/versions/*-template.ipynb
 notebooks/versions/v15_round2-selftraining-finetuned-ensemble.ipynb
 notebooks/versions/v16_selftraining-ensemble-memory-safe.ipynb
 notebooks/versions/v18_round3-students-similarity-weighted-3x.ipynb
+
+# Hugging Face Space: copied weights and competition example strips (assembled by hf_space/deploy.py)
+hf_space/models/
+hf_space/examples/
+hf_space/__pycache__/
+
+# Web app (static Hugging Face Space): dependencies, build output, generated model/example files
+web/node_modules/
+web/dist/
+web/public/model/
+web/public/examples/
+web/public/architecture.png
+hf_space/eval/
+!web/src/data/

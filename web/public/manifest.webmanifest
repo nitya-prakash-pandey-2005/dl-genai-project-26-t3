@@ -1,0 +1,11 @@
+{
+  "name": "SurfaceGuard AI",
+  "short_name": "SurfaceGuard",
+  "description": "Steel-surface defect segmentation with a ConvNeXt-Tiny U-Net, running in your browser.",
+  "start_url": "./#/analyse",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05060f",
+  "theme_color": "#05060f",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
