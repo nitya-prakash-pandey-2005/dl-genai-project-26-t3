@@ -59,7 +59,7 @@ Kaggle v19 run that produced the best score (0.72090): problem statement, EDA (8
 baselines, the model families (including the new ConvNeXt-Tiny U-Net), the full self-training pipeline, W&B logging,
 results and conclusions. The three required models (scratch, pretrained, own choice) are compared under identical
 settings in [`notebooks/surfaceguard-three-models.ipynb`](notebooks/surfaceguard-three-models.ipynb). The full
-write-up is the **final report** [`reports/final-report.pdf`](reports/final-report.pdf).
+write-up is the **final report** [`reports/24f1001238_DG_T32026.pdf`](reports/24f1001238_DG_T32026.pdf).
 
 ## Models
 
@@ -269,7 +269,7 @@ dl-genai-project-26-t3/
 │   ├── similarity.py                  # v19: texture similarity to the training strips -> holdout weights
 │   └── inference.py                   # sliding-window TTA, ensemble averaging, submission writer
 ├── reports/
-│   ├── final-report.pdf               # final project report
+│   ├── 24f1001238_DG_T32026.pdf       # final project report
 │   ├── milestone-1.pdf                # Milestone 1 report
 │   ├── milestone-2.pdf                # Milestone 2 report
 │   ├── milestone-3.pdf                # Milestone 3 report

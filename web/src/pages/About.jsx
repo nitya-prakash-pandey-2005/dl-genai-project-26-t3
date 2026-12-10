@@ -31,7 +31,7 @@ export default function About() {
             </div>
             <div className="row wrap" style={{ gap: 8 }}>
               <a className="btn sm" href={REPO} target="_blank" rel="noreferrer"><Github size={15} />Code and notebooks</a>
-              <a className="btn sm" href={`${REPO}/blob/main/reports/final-report.pdf`} target="_blank" rel="noreferrer"><FileText size={15} />Final report</a>
+              <a className="btn sm" href={`${REPO}/blob/main/reports/24f1001238_DG_T32026.pdf`} target="_blank" rel="noreferrer"><FileText size={15} />Final report</a>
               <a className="btn sm" href="https://forge.coreweave.com/wandb/24f1001238-dl-genai-project/24f1001238-t32026" target="_blank" rel="noreferrer"><Activity size={15} />Training runs (W&B)</a>
             </div>
           </div>
